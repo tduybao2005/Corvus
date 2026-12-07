@@ -8,20 +8,23 @@ from __future__ import annotations
 
 import math
 
-from build123d import Box, Cylinder, Pos, Rot
+from build123d import Box, Cylinder, Location, Plane, Pos, Rot
 
-from ..layout import (COLLAR_D_MM, DRIVEN_EXTRA_W_MM, HOME_OVERTRAVEL_DEG, PLANE_GAP_MM, BaseParams, TurretParams, arm_endstop_yz, arm_planes,
-                      base_levels, belt_plane_x, motor_face_x, motor_slot_dir_yz, p1_local, shoulder_yz,
+from ..layout import (COLLAR_D_MM, DRIVEN_EXTRA_W_MM, HOME_OVERTRAVEL_DEG, PLANE_GAP_MM, BaseParams, TurretParams,
+                      arm_endstop_angle_deg, arm_endstop_yz, arm_planes, base_levels, belt_plane_x, endstop_lead_deg,
+                      motor_face_x, motor_slot_dir_yz, p1_local, ring_od, shoulder_yz, switch_lever_r_range,
                       tower_inner_x)
 from ..layout import arm_motor_center as _arm_motor_center
 from ..params import ArmGeometry, Drive, JointLimits, StructureParams
 from ..specs import MotorSpec, SwitchSpec, encoder_bridge_holes
-from .base import ENDSTOP_SCREW_X_MM, YAW_ENDSTOP_R_MM, YAW_SWITCH_DEG, _endstop_block
-from .common import CLEAR, INSERT, SELF_TAP, circle_pts, gt2_ring, hull2d, yz_hole, yz_plate
+from .base import ENDSTOP_SCREW_X_MM, SHELF_BOLTS, YAW_ENDSTOP_R_MM, YAW_SWITCH_DEG, _endstop_block
+from .common import (CLEAR, INSERT, SELF_TAP, belt_clamp_locations, belt_lock_cut, circle_pts, gt2_ring, hull2d, yz_hole,
+                     yz_plate)
 
 __all__ = ["TurretParams", "turret_deck", "hub_preload_plate", "shoulder_tower", "level_bracket",
            "arm_endstop_mount", "arm_motor_center", "yaw_lug_local_deg", "tower_foot_holes", "bracket_foot_holes",
-           "arm_endstop_screws_yz", "ARM_ENDSTOP_STANDOFF_MM"]
+           "arm_endstop_screws_yz", "ARM_ENDSTOP_STANDOFF_MM", "DECK_ACCESS_D_MM", "RING_CLAMP_LOCAL_DEG",
+           "ring_clamp_locations", "arm_switch_location", "deck_access_xy"]
 
 RING_FLANGE_OVER_MM = 1.5
 PRELOAD_SCREWS = 4
@@ -30,6 +33,8 @@ PRELOAD_PILOT_DEPTH_MM = 15.0
 LUG_MM = (8.0, 8.0)                 # radial x tangential
 LUG_BOTTOM_Z_MM = 112.0             # lug spans this .. deck bottom
 DECK_INSERT_DEPTH_MM = 8.0
+DECK_ACCESS_D_MM = 12.0             # hex-key access through the deck to the base-motor shelf bolts
+RING_CLAMP_LOCAL_DEG = 90.0         # belt lock on the 240T ring, deck-local angle (from +x)
 
 FOOT_T_MM = 6.0
 FOOT_W_MM = 12.0                    # tower foot flange, inward from the tower inner face
@@ -65,8 +70,28 @@ def arm_motor_center(side: str, geo: ArmGeometry = ArmGeometry(), drive: Drive =
 def yaw_lug_local_deg(limits: JointLimits = JointLimits()) -> float:
     """Deck-local angle (from +x) of the lug that hits the yaw switch just past +yaw_max.
 
-    World angle of a deck point = local angle - yaw (positive yaw turns +y toward +x)."""
-    return YAW_SWITCH_DEG + limits.yaw[1] + HOME_OVERTRAVEL_DEG
+    World angle of a deck point = local angle - yaw (positive yaw turns +y toward +x). The lug first touches the
+    switch lever, which faces it, HOME_OVERTRAVEL_DEG past the limit."""
+    r_contact = max(switch_lever_r_range(YAW_ENDSTOP_R_MM)[0], YAW_ENDSTOP_R_MM - LUG_MM[0] / 2)
+    lead = endstop_lead_deg(r_contact, LUG_MM[1] / 2)
+    return YAW_SWITCH_DEG + limits.yaw[1] + HOME_OVERTRAVEL_DEG + lead
+
+
+def deck_access_xy() -> list[tuple[float, float]]:
+    """Deck-local access holes on -y at the radii of the shelf bolts (turn the deck to line one up)."""
+    radii = sorted({round(math.hypot(x, y), 6) for x, y in SHELF_BOLTS})
+    return [(0.0, -r) for r in radii]
+
+
+def _ring_lock_plane(bp: BaseParams = BaseParams()) -> tuple[Plane, float]:
+    r0, r1 = base_levels(bp).ring_z
+    return Plane.XY.offset(r0), r1 - r0
+
+
+def ring_clamp_locations(bp: BaseParams = BaseParams(), drive: Drive = Drive()) -> list[Location]:
+    """Seated belt-clamp blocks of the 240T ring (deck frame)."""
+    plane, h = _ring_lock_plane(bp)
+    return belt_clamp_locations(plane, ring_od(drive) / 2, RING_CLAMP_LOCAL_DEG, h)
 
 
 def tower_foot_holes(tp: TurretParams = TurretParams()) -> list[tuple[float, float]]:
@@ -102,6 +127,10 @@ def turret_deck(bp: BaseParams = BaseParams(), drive: Drive = Drive(), sp: Struc
                    lv.hub_bottom_z + PRELOAD_PILOT_DEPTH_MM / 2) * Cylinder(SELF_TAP["M4"] / 2, PRELOAD_PILOT_DEPTH_MM)
     for x, y in tower_foot_holes() + bracket_foot_holes():
         out -= Pos(x, y, zd1 - DECK_INSERT_DEPTH_MM / 2) * Cylinder(INSERT["M4"] / 2, DECK_INSERT_DEPTH_MM + 0.01)
+    for x, y in deck_access_xy():
+        out -= Pos(x, y, (zd0 + zd1) / 2) * Cylinder(DECK_ACCESS_D_MM / 2, zd1 - zd0)
+    plane, h = _ring_lock_plane(bp)
+    out -= belt_lock_cut(plane, ring_od(drive) / 2, RING_CLAMP_LOCAL_DEG, h)
     return out
 
 
@@ -213,6 +242,19 @@ def level_bracket(geo: ArmGeometry = ArmGeometry(), tp: TurretParams = TurretPar
 
 ARM_ENDSTOP_STANDOFF_MM = TurretParams().tower_gap_mm / 2 - (belt_plane_x() + (StructureParams().belt_width_mm + DRIVEN_EXTRA_W_MM) / 2) \
     - PLANE_GAP_MM
+
+
+def arm_switch_location(joint: str, geo: ArmGeometry = ArmGeometry(), tp: TurretParams = TurretParams(),
+                        sw: SwitchSpec = SwitchSpec()) -> Location:
+    """Placement of an arm KW11 (vendor.switch_solid frame) on its mount block on the tower's inner face: long side
+    radial from S, lever on the side of increasing joint angle (the pulley flag comes down onto it)."""
+    if joint not in ("alpha", "beta"):
+        raise ValueError(f"unknown arm joint {joint!r}")
+    xi = tower_inner_x(tp)
+    x0 = -xi + ARM_ENDSTOP_STANDOFF_MM if joint == "alpha" else xi - ARM_ENDSTOP_STANDOFF_MM - sw.body_mm[2]
+    ey, ez = arm_endstop_yz(joint, geo)
+    a = math.radians(arm_endstop_angle_deg(joint))
+    return Location(Plane(origin=(x0, ey, ez), x_dir=(0.0, math.cos(a), math.sin(a)), z_dir=(1.0, 0.0, 0.0)))
 
 
 def arm_endstop_mount(sw: SwitchSpec = SwitchSpec()):

@@ -7,16 +7,16 @@ from __future__ import annotations
 
 import math
 
-from build123d import Box, Cylinder, Location, Pos, RegularPolygon, Rot, extrude
+from build123d import Box, Cylinder, Location, Plane, Pos, RegularPolygon, Rot, extrude
 
 from ..layout import BEARING_SHOULDER_MM, BaseLevels, BaseParams, TurretParams, base_levels
 from ..params import Drive
 from ..specs import ENCODER_BRIDGE_HOLE_OFFSET_MM, MotorSpec, SwitchSpec, encoder_bridge_holes
-from .common import CLEAR, INSERT, SELF_TAP, xy_slot
+from .common import CLEAR, INSERT, SELF_TAP, xy_slot, yz_plate
 
 __all__ = ["BaseParams", "TurretParams", "bearing_seat_z", "base_motor_xy", "base_motor_placement", "base_housing",
            "bearing_clamp_ring", "base_motor_shelf", "yaw_endstop_mount", "YAW_SWITCH_DEG", "YAW_ENDSTOP_R_MM",
-           "SHELF_BOLTS", "BRIDGE_ARM_W_MM"]
+           "SHELF_BOLTS", "BRIDGE_ARM_W_MM", "yaw_switch_location", "jack_screw_z", "SHELF_TAB_MM"]
 
 RIB_DEPTH_MM = 14.0
 RIB_T_MM = 6.0
@@ -43,6 +43,17 @@ ENDSTOP_BLOCK_MM = (34.0, 14.0)
 ENDSTOP_SCREW_X_MM = 13.5
 M2_NUT_AF_MM = 4.4
 M2_NUT_POCKET_MM = 2.0
+
+# Base belt tension: the motor is bolted rigidly to the shelf; the shelf slides +/-motor_slot along y on slotted
+# bolts and an M4 jack screw through a lug outside the housing pulls it away from the axis.
+JACK_SCREW = "M4"
+SHELF_TAB_MM = (16.0, 8.0, 11.0)     # rear tab on the shelf: x, y, height above the motor face (stays under the
+                                     # deck's yaw lug, which sweeps over it)
+JACK_Z_ABOVE_FACE_MM = 5.5           # jack screw axis above the motor face
+JACK_LUG_T_MM = 7.0
+JACK_LUG_HALF_W_MM = 10.0
+JACK_TRAVEL_CLEAR_MM = 1.0           # lug face -> shelf tab at the outermost shelf position
+JACK_LEDGE_IN_MM = 2.0               # ledge root inside the housing OD (fuses with the wall)
 
 
 def bearing_seat_z(bp: BaseParams = BaseParams()) -> tuple[float, float]:
@@ -93,9 +104,35 @@ def _shelf_half_w(motor: MotorSpec) -> float:
 SHELF_BOLTS = shelf_bolts()
 
 
+def _shelf_y(motor: MotorSpec, drive: Drive) -> tuple[float, float]:
+    """(outer, inner) y of the shelf at its nominal position."""
+    cd, slot = drive.cd_base_mm, drive.motor_slot_mm
+    edge = motor.flange_mm / 2 + MOTOR_OPENING_CLEAR_MM + SHELF_REAR_MARGIN_MM
+    return -(cd + slot) - edge, -(cd - slot) + edge
+
+
+def jack_screw_z(bp: BaseParams = BaseParams()) -> float:
+    return base_levels(bp).motor_face_z + JACK_Z_ABOVE_FACE_MM
+
+
+def _jack_lug_y(motor: MotorSpec, drive: Drive) -> tuple[float, float]:
+    """(outer, inner) y of the jack lug on the housing."""
+    inner = _shelf_y(motor, drive)[0] - drive.motor_slot_mm - JACK_TRAVEL_CLEAR_MM
+    return inner - JACK_LUG_T_MM, inner
+
+
 def _yaw_switch_xy() -> tuple[float, float]:
     a = math.radians(YAW_SWITCH_DEG)
     return YAW_ENDSTOP_R_MM * math.cos(a), YAW_ENDSTOP_R_MM * math.sin(a)
+
+
+def yaw_switch_location(bp: BaseParams = BaseParams()) -> Location:
+    """Placement of the yaw KW11 (vendor.switch_solid frame) on its mount: long side radial, lever on the side of
+    increasing world angle, which is where the deck lug comes from as yaw runs up to +yaw_max."""
+    cx, cy = _yaw_switch_xy()
+    t = math.radians(YAW_SWITCH_DEG)
+    z = base_levels(bp).motor_face_z + YAW_SWITCH_LIFT_MM
+    return Location(Plane(origin=(cx, cy, z), x_dir=(math.cos(t), math.sin(t), 0.0), z_dir=(0.0, 0.0, 1.0)))
 
 
 def _yaw_mount_screws() -> list[tuple[float, float]]:
@@ -147,6 +184,26 @@ def base_housing(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec(), 
     for x, y in _yaw_mount_screws():
         out -= Pos(x, y, lv.motor_face_z - bp.top_plate_t_mm / 2) * Cylinder(INSERT["M3"] / 2, bp.top_plate_t_mm + 0.01)
     out -= Pos(0, -R, CABLE_HOLE_Z_MM) * Rot(90, 0, 0) * Cylinder(CABLE_HOLE_D_MM / 2, 4 * bp.wall_mm)
+    out += _jack_lug(bp, motor, drive)
+    return out
+
+
+def _jack_lug(bp: BaseParams, motor: MotorSpec, drive: Drive):
+    """Ledge out of the top plate (45 deg gusset under it) carrying the jack-screw lug behind the shelf tab."""
+    lv = base_levels(bp)
+    R = bp.od_mm / 2
+    hw = JACK_LUG_HALF_W_MM
+    y_out, y_in = _jack_lug_y(motor, drive)
+    y_root = -R + JACK_LEDGE_IN_MM
+    zb, zt = lv.top_plate_bottom_z, lv.motor_face_z
+    ledge = Pos(0, (y_out + y_root) / 2, (zb + zt) / 2) * Box(2 * hw, y_root - y_out, zt - zb)
+    drop = y_root - y_out
+    gusset = yz_plate([(y_root, zb + 0.5), (y_out, zb + 0.5), (y_root, zb - drop)], -hw, hw)
+    top = zt + SHELF_TAB_MM[2]
+    lug = Pos(0, (y_out + y_in) / 2, (zt + top) / 2) * Box(2 * hw, y_in - y_out, top - zt)
+    out = ledge + gusset + lug
+    out -= Pos(0, (y_out + y_in) / 2, jack_screw_z(bp)) * Rot(90, 0, 0) * Cylinder(CLEAR[JACK_SCREW] / 2,
+                                                                                  y_in - y_out + 2)
     return out
 
 
@@ -165,25 +222,29 @@ def bearing_clamp_ring(bp: BaseParams = BaseParams()):
 
 
 def base_motor_shelf(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec(), drive: Drive = Drive()):
-    """Plate on the top plate that carries the base motor (hanging below); every motor hole is a +/-slot along y."""
+    """Plate on the top plate that carries the base motor (hanging below). The motor bolts rigidly to it; the plate
+    slides +/-motor_slot along y on its four slotted bolts and is pulled outward by the jack screw in its rear tab."""
     lv = base_levels(bp)
     z0, z1 = lv.motor_face_z, lv.shelf_top_z
     hw = _shelf_half_w(motor)
     cd, slot = drive.cd_base_mm, drive.motor_slot_mm
-    y_in = -(cd - slot) + motor.flange_mm / 2 + MOTOR_OPENING_CLEAR_MM + SHELF_REAR_MARGIN_MM
-    y_out = -(cd + slot) - motor.flange_mm / 2 - MOTOR_OPENING_CLEAR_MM - SHELF_REAR_MARGIN_MM
+    y_out, y_in = _shelf_y(motor, drive)
     plate = Pos(0, (y_in + y_out) / 2, (z0 + z1) / 2) * Box(2 * hw, y_in - y_out, z1 - z0)
     plate &= Pos(0, 0, (z0 + z1) / 2) * Cylinder(SHELF_EDGE_R_MM, z1 - z0)
-    ydir = (0.0, 1.0)
+    tx, ty, th = SHELF_TAB_MM
+    plate += Pos(0, y_out + ty / 2, z0 + th / 2) * Box(tx, ty, th)
     hp = motor.hole_pitch_mm / 2
-    plate -= xy_slot(0, -cd, motor.pilot_d_mm + PILOT_CLEAR_MM, z0 - 1, z1 + 1, ydir, slot)
+    h = z1 - z0 + 2
+    zc = (z0 + z1) / 2
+    plate -= Pos(0, -cd, zc) * Cylinder((motor.pilot_d_mm + PILOT_CLEAR_MM) / 2, h)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            plate -= xy_slot(sx * hp, -cd + sy * hp, CLEAR["M5"], z0 - 1, z1 + 1, ydir, slot)
+            plate -= Pos(sx * hp, -cd + sy * hp, zc) * Cylinder(CLEAR["M5"] / 2, h)
     for hx, hy in encoder_bridge_holes(motor):
-        plate -= xy_slot(hx, -cd + hy, CLEAR["M4"], z0 - 1, z1 + 1, ydir, slot)
+        plate -= Pos(hx, -cd + hy, zc) * Cylinder(CLEAR["M4"] / 2, h)
     for x, y in shelf_bolts(drive, motor):
-        plate -= Pos(x, y, (z0 + z1) / 2) * Cylinder(CLEAR["M4"] / 2, z1 - z0 + 2)
+        plate -= xy_slot(x, y, CLEAR["M4"], z0 - 1, z1 + 1, (0.0, 1.0), slot)
+    plate -= Pos(0, y_out + (ty - 1) / 2, jack_screw_z(bp)) * Rot(90, 0, 0) * Cylinder(INSERT[JACK_SCREW] / 2, ty + 1)
     return plate
 
 

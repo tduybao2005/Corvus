@@ -3,11 +3,13 @@ from __future__ import annotations
 
 from typing import Callable
 
-from build123d import Align, Box, Cylinder, Pos
+from build123d import Align, Box, Cylinder, Location, Pos, Rot
 
-from ..params import Drive
+from ..layout import ENDSTOP_FLAG_R_MM, arm_planes, driven_clamp_local_deg
+from ..params import Drive, gt2_pd
 from ..specs import B608, B625, B6010, Bearing, MotorSpec, ServoSpec
-from .common import CLEAR, gt2_ring
+from .arm import pulley_clamp_locations, shoulder_pulley
+from .common import CLEAR, GT2_OD_REDUCTION_MM
 
 PLATE_T_MM = 5.0
 PLATE_MARGIN_MM = 5.0
@@ -15,10 +17,9 @@ SEAT_SPACING_MM = 10.0
 MARKER_HOLE_D_MM = 2.0
 MARKER_PITCH_MM = 4.0
 SERVO_POCKET_CLEAR_MM = 0.3
-BELT_SAMPLE_TEETH = 20
-BELT_SAMPLE_DEPTH_MM = 12.0
-CLAMP_T_MM = 4.0
-CLAMP_SCREW = "M3"
+BELT_COUPON_IN_MM = 20.0        # sector reaches this far inside the pulley tip circle
+BELT_COUPON_OUT_MM = 1.0        # ... and this far past the endstop flag
+BELT_COUPON_HALF_T_MM = 16.0    # tangential half-width (belt-lock pocket is +/-10.5)
 
 _BOTTOM = (Align.CENTER, Align.CENTER, Align.MIN)
 
@@ -58,18 +59,31 @@ def servo_pocket_coupon(s: ServoSpec = ServoSpec()):
     return plate
 
 
+def _belt_coupon_frame(drive: Drive) -> Location:
+    """Group frame of the shoulder pulley -> coupon frame: clamp radius along +Y, pulley axis along +Z, sector
+    centred on the origin, bottom face on z = 0."""
+    x0, x1 = arm_planes()["shoulder_pulley"]
+    r_od = (gt2_pd(drive.arm_pulley_teeth) - GT2_OD_REDUCTION_MM) / 2
+    r_mid = (r_od - BELT_COUPON_IN_MM + ENDSTOP_FLAG_R_MM + BELT_COUPON_OUT_MM) / 2
+    return Pos(0, 0, (x1 - x0) / 2) * Rot(0, -90, 0) * Pos(-(x0 + x1) / 2, -r_mid, 0) \
+        * Rot(-driven_clamp_local_deg("alpha"), 0, 0)
+
+
 def belt_clamp_coupon(drive: Drive = Drive()):
-    """A 20-tooth strip of the 200T profile with a screw-down clamp plate area beside it."""
-    teeth = drive.arm_pulley_teeth
-    ring = gt2_ring(teeth, 10.0, 0.0)
-    r = ring.bounding_box().size.X / 2
-    chord = BELT_SAMPLE_TEETH * 2.0
-    keep = Pos(r - BELT_SAMPLE_DEPTH_MM / 2, 0, 5.0) * Box(BELT_SAMPLE_DEPTH_MM, chord, 10.0)
-    strip = ring & keep
-    clamp_base = Pos(r - BELT_SAMPLE_DEPTH_MM - 10.0, 0, 0) * Box(20.0, chord, CLAMP_T_MM * 2, align=_BOTTOM)
-    for y in (-chord / 4, chord / 4):
-        clamp_base -= Pos(r - BELT_SAMPLE_DEPTH_MM - 10.0, y, 0) * Cylinder(CLEAR[CLAMP_SCREW] / 2 * 0.85, 30)
-    return strip + clamp_base
+    """A sector of the real shoulder pulley round its belt lock (pocket, slots, endstop flag), laid flat: prints in
+    minutes and proves the clamp blocks, the belt and the tooth profile before the full 200T pulley is printed."""
+    x0, x1 = arm_planes()["shoulder_pulley"]
+    r_od = (gt2_pd(drive.arm_pulley_teeth) - GT2_OD_REDUCTION_MM) / 2
+    r_in, r_out = r_od - BELT_COUPON_IN_MM, ENDSTOP_FLAG_R_MM + BELT_COUPON_OUT_MM
+    keep = Rot(driven_clamp_local_deg("alpha"), 0, 0) * Pos((x0 + x1) / 2, (r_in + r_out) / 2, 0) \
+        * Box(x1 - x0 + 2, r_out - r_in, 2 * BELT_COUPON_HALF_T_MM)
+    return _belt_coupon_frame(drive) * (shoulder_pulley(drive) & keep)
+
+
+def belt_coupon_clamp_locations(drive: Drive = Drive()) -> list[Location]:
+    """Seated belt-clamp blocks in the coupon frame."""
+    f = _belt_coupon_frame(drive)
+    return [f * loc for loc in pulley_clamp_locations("alpha", drive)]
 
 
 COUPONS: dict[str, Callable[[], object]] = {

@@ -9,7 +9,7 @@ import math
 from dataclasses import dataclass
 
 from .params import ArmGeometry, BoardParams, Drive, JointLimits, StructureParams, gt2_pd
-from .specs import B6010, Bearing, MotorSpec
+from .specs import B6010, Bearing, MotorSpec, SwitchSpec
 
 # GT2 pulley body (matches robotarm.cad.vendor.gt2_pulley_solid)
 PULLEY_HUB_MM = 7.0             # set-screw hub between the motor and the toothed part
@@ -30,6 +30,8 @@ ROD_PLANE_T_MM = 7.0            # rod end / fixed plate thickness (625 width 5 +
 ARM_MOTOR_PHI_DEG = 30.0        # arm motors sit behind and this far below the shoulder axis
 HOME_OVERTRAVEL_DEG = 2.0       # endstops trigger this far beyond the lower joint limit
 ARM_ENDSTOP_R_MM = 77.0         # arm endstop switch centre radius from S (body clears the 200T rim)
+ENDSTOP_FLAG_R_MM = 82.0        # outer radius of the flag on each 200T pulley (clears the tower gussets)
+ENDSTOP_FLAG_HALF_MM = 1.5      # flag half-thickness (tangential)
 
 
 @dataclass(frozen=True)
@@ -184,11 +186,34 @@ def driven_clamp_local_deg(joint: str, limits: JointLimits = JointLimits()) -> f
     return (motor_dir + 180.0 - (lo + hi) / 2) % 360.0
 
 
+def endstop_lead_deg(r_contact: float, trigger_half: float, sw: SwitchSpec = SwitchSpec()) -> float:
+    """Angle between a switch's radial centre line and a radial trigger's centre line when the trigger first
+    touches the lever (lever on the side the trigger comes from). r_contact = innermost radius where both overlap."""
+    lever_face = sw.body_mm[1] / 2 + sw.lever_offset_mm + sw.lever_t_mm / 2
+    return math.degrees(math.asin(lever_face / r_contact) + math.asin(trigger_half / r_contact))
+
+
+def switch_lever_r_range(r_centre: float, sw: SwitchSpec = SwitchSpec()) -> tuple[float, float]:
+    """Radial extent of the lever of a switch mounted long side radial, its +x end outward."""
+    return r_centre + sw.body_mm[0] / 2 - sw.lever_len_mm, r_centre + sw.body_mm[0] / 2
+
+
+def arm_endstop_angle_deg(joint: str, limits: JointLimits = JointLimits(), drive: Drive = Drive()) -> float:
+    """Arm-plane angle (from +y toward +z, about S) of the arm endstop switch's centre line.
+
+    The flag rides on the pulley at the belt-clamp angle and reaches the switch from above (joint decreasing);
+    it first touches the lever at lower limit - HOME_OVERTRAVEL_DEG."""
+    lo = limits.alpha[0] if joint == "alpha" else limits.beta[0]
+    r_flag_in = (gt2_pd(drive.arm_pulley_teeth) - 0.508) / 2 - 1.0
+    r_contact = max(switch_lever_r_range(ARM_ENDSTOP_R_MM)[0], r_flag_in)
+    lead = endstop_lead_deg(r_contact, ENDSTOP_FLAG_HALF_MM)
+    return lo - HOME_OVERTRAVEL_DEG + driven_clamp_local_deg(joint, limits) - lead
+
+
 def arm_endstop_yz(joint: str, geo: ArmGeometry = ArmGeometry(), limits: JointLimits = JointLimits()
                    ) -> tuple[float, float]:
-    """(y, z) of the arm endstop lever: where the pulley's belt clamp sits just past the lower limit."""
-    lo = limits.alpha[0] if joint == "alpha" else limits.beta[0]
-    a = math.radians(lo - HOME_OVERTRAVEL_DEG + driven_clamp_local_deg(joint, limits))
+    """(y, z) of the arm endstop switch centre, ARM_ENDSTOP_R_MM from S."""
+    a = math.radians(arm_endstop_angle_deg(joint, limits))
     sy, sz = shoulder_yz(geo)
     return sy + ARM_ENDSTOP_R_MM * math.cos(a), sz + ARM_ENDSTOP_R_MM * math.sin(a)
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from build123d import (Align, Box, Circle, GeomType, Plane, PolarLocations, Polygon, Pos, Rot,
+from build123d import (Align, Box, Circle, GeomType, Location, Plane, PolarLocations, Polygon, Pos, Rectangle, Rot,
                        SlotCenterToCenter, extrude)
 
 from ..params import gt2_pd
@@ -17,6 +17,17 @@ TESS_TOL_MM = 0.02
 GT2_OD_REDUCTION_MM = 0.508      # pulley OD = PD - 2 x pitch-line offset (0.254)
 GT2_GROOVE_R_MM = 0.555
 GT2_GROOVE_DEPTH_MM = 0.75
+GT2_BELT_T_MM = 1.4              # belt thickness over the teeth
+
+# Belt lock on a driven wheel: each belt end goes down its own radial slot into a pocket under the rim and is
+# wrapped round a toothed clamp block; tension pulls the wrapped block against the pocket roof.
+BELT_LOCK_POCKET_R_MM = (13.0, 6.0)     # pocket spans [r_od - 13, r_od - 6] radially
+BELT_LOCK_POCKET_HALF_T_MM = 10.5       # tangential half-width of the pocket
+BELT_LOCK_SLOT_T_MM = 6.0               # slot centre lines, parallel to the clamp radius, this far each side
+BELT_LOCK_SLOT_W_MM = 2.0
+BELT_LOCK_WEB_HALF_T_MM = 1.5           # centre web splits the pocket and anchors the rim tongue between the slots
+BELT_LOCK_SLOT_OVER_MM = 1.0            # slot cut runs past the rim
+BELT_CLAMP_MM = (5.0, 4.5, 10.0)        # clamp block: tangential x radial x axial
 
 
 def fits_bed(part, bed: tuple[float, float, float] = BED_MM, step_deg: float = 1.0) -> bool:
@@ -145,3 +156,39 @@ def xy_slot(x: float, y: float, d: float, z0: float, z1: float, slot_dir: tuple[
     """Cutting tool along z: slot of +/-slot_half along an (x, y) direction."""
     ang = math.degrees(math.atan2(slot_dir[1], slot_dir[0]))
     return Pos(0, 0, z0) * extrude(Pos(x, y) * Rot(0, 0, ang) * SlotCenterToCenter(2 * slot_half, d), z1 - z0)
+
+
+def _lock_dirs(plane: Plane, ang_deg: float):
+    a = math.radians(ang_deg)
+    u, v = plane.x_dir, plane.y_dir
+    return u * math.cos(a) + v * math.sin(a), u * -math.sin(a) + v * math.cos(a)
+
+
+def belt_lock_cut(plane: Plane, r_od: float, ang_deg: float, depth: float):
+    """Cutting tool for a belt lock: two clamp pockets either side of a centre web (which holds the rim tongue between
+    the slots to the wheel body) plus two belt slots open to the rim, extruded `depth` along the plane normal from
+    the plane. ang_deg is measured in the plane from its x_dir toward its y_dir
+    (Plane.YZ: from +Y toward +Z; Plane.XY: from +X toward +Y)."""
+    r0, r1 = r_od - BELT_LOCK_POCKET_R_MM[0], r_od - BELT_LOCK_POCKET_R_MM[1]
+    s0, s1 = r1 - 0.5, r_od + BELT_LOCK_SLOT_OVER_MM
+    web, half = BELT_LOCK_WEB_HALF_T_MM, BELT_LOCK_POCKET_HALF_T_MM
+    sk = None
+    for s in (-1, 1):
+        cut = Pos((r0 + r1) / 2, s * (web + half) / 2) * Rectangle(r1 - r0, half - web)
+        cut += Pos((s0 + s1) / 2, s * BELT_LOCK_SLOT_T_MM) * Rectangle(s1 - s0, BELT_LOCK_SLOT_W_MM)
+        sk = cut if sk is None else sk + cut
+    return extrude(plane * (Rot(0, 0, ang_deg) * sk), depth)
+
+
+def belt_clamp_locations(plane: Plane, r_od: float, ang_deg: float, depth: float) -> list[Location]:
+    """Seated clamp blocks of a belt lock (block frame: X tangential, +Y radially out, Z axial), one under each slot,
+    pressed against the pocket roof, centred in the wheel width."""
+    radial, tang = _lock_dirs(plane, ang_deg)
+    n = plane.z_dir
+    h = BELT_CLAMP_MM[1]
+    r_c = r_od - BELT_LOCK_POCKET_R_MM[1] - h / 2
+    out = []
+    for s in (-1, 1):
+        c = plane.origin + n * (depth / 2) + radial * r_c + tang * (s * BELT_LOCK_SLOT_T_MM)
+        out.append(Location(Plane(origin=c, x_dir=tang, z_dir=-n)))
+    return out

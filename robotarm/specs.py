@@ -66,6 +66,9 @@ class SwitchSpec:
     body_mm: tuple[float, float, float] = (20.0, 10.0, 6.4)
     hole_d_mm: float = 2.3
     hole_pitch_mm: float = 9.5
+    lever_len_mm: float = 16.0      # lever ends flush with the body end on the +x side
+    lever_t_mm: float = 0.6
+    lever_offset_mm: float = 1.0    # body side face -> lever centre plane
 
 
 @dataclass(frozen=True)

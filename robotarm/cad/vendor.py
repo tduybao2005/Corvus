@@ -9,8 +9,6 @@ from .common import gt2_ring
 
 PULLEY_HUB_EXTRA_MM = PULLEY_HUB_MM   # set-screw hub length beyond the toothed part
 PULLEY_FLANGE_OVER_MM = 1.5    # flange radius beyond the tooth OD
-SWITCH_LEVER_LEN_MM = 16.0
-SWITCH_LEVER_T_MM = 0.6
 AS5600_CHIP_MM = (5.0, 4.0, 1.5)
 
 _BOTTOM = (Align.CENTER, Align.CENTER, Align.MIN)
@@ -58,13 +56,13 @@ def servo_solid(s: ServoSpec = ServoSpec()):
 
 
 def switch_solid(sw: SwitchSpec = SwitchSpec()):
-    """Body on the XY plane (x along its length), lever on top toward +x; mounting holes along x."""
+    """Body on the XY plane (x along its length), lever beside its +y side; mounting holes along z."""
     L, H, T = sw.body_mm
     body = Box(L, H, T, align=_BOTTOM)
     for dx in (-sw.hole_pitch_mm / 2, sw.hole_pitch_mm / 2):
         body -= Pos(dx, 0, 0) * Cylinder(sw.hole_d_mm / 2, T * 3)
-    lever = Pos(L / 2 - SWITCH_LEVER_LEN_MM / 2, H / 2 + 1.0, 0) * Box(
-        SWITCH_LEVER_LEN_MM, SWITCH_LEVER_T_MM, T, align=_BOTTOM)
+    lever = Pos(L / 2 - sw.lever_len_mm / 2, H / 2 + sw.lever_offset_mm, 0) * Box(
+        sw.lever_len_mm, sw.lever_t_mm, T, align=_BOTTOM)
     return body + lever
 
 

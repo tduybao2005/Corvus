@@ -73,4 +73,25 @@ def test_vendor_solids_valid():
 def test_coupons_valid_and_fit():
     for name, f in COUPONS.items():
         p = f()
-        assert p.is_valid and fits_bed(p), name
+        assert p.is_valid and len(p.solids()) == 1 and fits_bed(p), name
+
+
+def test_belt_coupon_is_pulley_lock_sector():
+    """The belt coupon is a printable slice of the real 200T pulley round its belt lock: both clamp blocks seat
+    in it without overlap, it is as thick as the pulley and it stays small."""
+    from robotarm.cad.arm import belt_clamp
+    from robotarm.cad.coupons import belt_clamp_coupon, belt_coupon_clamp_locations
+    from robotarm.layout import arm_planes
+
+    c = belt_clamp_coupon()
+    x0, x1 = arm_planes()["shoulder_pulley"]
+    bb = c.bounding_box()
+    assert bb.size.Z == approx(x1 - x0, abs=0.01)
+    assert max(bb.size.X, bb.size.Y) < 60.0
+    locs = belt_coupon_clamp_locations()
+    assert len(locs) == 2
+    for loc in locs:
+        blk = belt_clamp().locate(loc)
+        assert (blk & c).volume < 1.0
+        p = blk.center()
+        assert bb.min.X < p.X < bb.max.X and bb.min.Y < p.Y < bb.max.Y

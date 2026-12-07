@@ -3,14 +3,17 @@ import math
 import pytest
 from pytest import approx
 
-from robotarm.cad.base import (BaseParams, base_housing, base_motor_placement, base_motor_shelf, bearing_clamp_ring,
-                               bearing_seat_z, yaw_endstop_mount)
-from robotarm.cad.common import cyl_faces, fits_bed, hole_centers
-from robotarm.cad.turret import (arm_endstop_mount, arm_motor_center, hub_preload_plate, level_bracket,
-                                 shoulder_tower, turret_deck)
-from robotarm.cad.vendor import motor_solid
-from robotarm.layout import P1_LOCAL, arm_planes, base_levels
-from robotarm.params import Drive
+from build123d import Box, Pos, Rot
+
+from robotarm.cad.base import (SHELF_BOLTS, BaseParams, base_housing, base_motor_placement, base_motor_shelf,
+                               bearing_clamp_ring, bearing_seat_z, yaw_endstop_mount, yaw_switch_location)
+from robotarm.cad.common import (BELT_CLAMP_MM, BELT_LOCK_SLOT_T_MM, CLEAR, GT2_BELT_T_MM, INSERT, cyl_faces, fits_bed,
+                                 hole_centers)
+from robotarm.cad.turret import (DECK_ACCESS_D_MM, LUG_BOTTOM_Z_MM, arm_endstop_mount, arm_motor_center, hub_preload_plate,
+                                 level_bracket, ring_clamp_locations, shoulder_tower, turret_deck)
+from robotarm.cad.vendor import motor_solid, switch_solid
+from robotarm.layout import HOME_OVERTRAVEL_DEG, P1_LOCAL, arm_planes, base_levels, ring_od
+from robotarm.params import Drive, JointLimits
 from robotarm.specs import MotorSpec, SwitchSpec, encoder_bridge_holes
 
 
@@ -33,7 +36,7 @@ def _parts():
 @pytest.mark.slow
 def test_parts_valid_and_fit():
     for p in _parts():
-        assert p.is_valid and fits_bed(p)
+        assert p.is_valid and len(p.solids()) == 1 and fits_bed(p)
 
 
 def test_base_bolts(housing):
@@ -60,19 +63,66 @@ def test_base_encoder_above_flange():
     assert lv.motor_face_z - MotorSpec().body_len_mm - bp.encoder_allowance_mm >= lv.flange_top_z + 2
 
 
-def test_shelf_slots_follow_motor():
+def test_shelf_slides():
+    """Motor bolts rigidly to the shelf; the whole shelf slides +/-slot along y to tension the belt."""
     shelf = base_motor_shelf()
     m, d = MotorSpec(), Drive()
     z = base_levels().motor_face_z + BaseParams().shelf_t_mm / 2
     hp = m.hole_pitch_mm / 2
-    pts = []
-    for dc in (-d.motor_slot_mm, 0.0, d.motor_slot_mm):
-        cy = -d.cd_base_mm + dc
-        pts += [(sx * hp, cy + sy * hp, z) for sx in (-1, 1) for sy in (-1, 1)]
-        pts += [(hx, cy + hy, z) for hx, hy in encoder_bridge_holes(m)]
-        pts.append((0.0, cy, z))   # shaft / pulley hub
-    assert not any(shelf.is_inside(p) for p in pts)
-    assert shelf.is_inside((m.hole_pitch_mm / 2, -d.cd_base_mm - m.hole_pitch_mm / 2 - 12.0, z))
+    cy = -d.cd_base_mm
+    holes = [(sx * hp, cy + sy * hp) for sx in (-1, 1) for sy in (-1, 1)]
+    holes += [(hx, cy + hy) for hx, hy in encoder_bridge_holes(m)]
+    assert not any(shelf.is_inside((x, y, z)) for x, y in holes + [(0.0, cy)])
+    assert all(shelf.is_inside((x, y + s * d.motor_slot_mm, z)) for x, y in holes for s in (-1, 1))
+    for x, y in SHELF_BOLTS:
+        assert not any(shelf.is_inside((x, y + dy, z)) for dy in (-d.motor_slot_mm, 0.0, d.motor_slot_mm))
+    assert shelf.is_inside((hp, cy - hp - 12.0, z))
+
+
+def test_jack_screw_aligned(housing):
+    def along_y(part, dia):
+        return [c for c, ax in cyl_faces(part, dia) if abs(abs(ax[1]) - 1) < 1e-6]
+
+    shelf = base_motor_shelf()
+    lug, ins = along_y(housing, CLEAR["M4"]), along_y(shelf, INSERT["M4"])
+    assert len(lug) == 1 and len(ins) == 1
+    assert (lug[0][0], lug[0][2]) == approx((ins[0][0], ins[0][2]), abs=0.01)
+    assert lug[0][1] < ins[0][1]          # screw head outside: pulling moves the shelf away from the axis
+    x, z = ins[0][0] + 4.0, ins[0][2]     # beside the screw hole (the axis itself is a hole in both parts)
+    free = [not housing.is_inside((x, y, z)) and not shelf.is_inside((x, y, z))
+            for y in (lug[0][1] + 0.1 * k for k in range(150))]
+    start = free.index(True)
+    assert free.index(False, start) - start >= 10 * Drive().motor_slot_mm   # room for the shelf to slide to the lug
+    assert shelf.bounding_box().max.Z < LUG_BOTTOM_Z_MM     # the deck's yaw lug sweeps over the rear tab
+
+
+def test_deck_access_holes(deck):
+    radii = sorted({round(math.hypot(x, y), 2) for x, y in SHELF_BOLTS})
+    hs = hole_centers(deck, DECK_ACCESS_D_MM)
+    assert hs == [approx((0.0, -r), abs=0.01) for r in reversed(radii)]
+
+
+def test_ring_belt_lock(deck):
+    r_od = ring_od() / 2
+    z = sum(base_levels().ring_z) / 2
+    assert deck.is_inside((0.0, r_od - 9.5, z))                              # centre web
+    for s in (-1, 1):
+        assert not deck.is_inside((s * BELT_LOCK_SLOT_T_MM, r_od - 9.5, z))  # clamp pocket under each slot
+        assert not deck.is_inside((s * BELT_LOCK_SLOT_T_MM, r_od - 2.0, z))
+        assert deck.is_inside((s * (BELT_LOCK_SLOT_T_MM + 3.0), r_od - 3.0, z))
+    w, h, L = BELT_CLAMP_MM
+    env = Pos(0, -GT2_BELT_T_MM / 2, 0) * Box(w + 2 * GT2_BELT_T_MM, h + GT2_BELT_T_MM, L)
+    locs = ring_clamp_locations()
+    assert len(locs) == 2 and all((deck & (loc * env)).volume < 1e-3 for loc in locs)
+
+
+@pytest.mark.slow
+def test_yaw_lug_meets_switch_lever_only_past_limit(deck):
+    lo, hi = JointLimits().yaw
+    sw = yaw_switch_location() * switch_solid()
+    for yaw in (lo, 0.0, hi - 1.0, hi):
+        assert (Rot(0, 0, -yaw) * deck & sw).volume < 1e-3, yaw
+    assert (Rot(0, 0, -(hi + HOME_OVERTRAVEL_DEG + 0.5)) * deck & sw).volume > 0.0
 
 
 def test_deck_hub(deck):
