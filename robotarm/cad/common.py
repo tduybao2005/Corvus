@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import math
 
-from build123d import (Align, Box, Circle, GeomType, PolarLocations, Pos, Rot, extrude)
+from build123d import (Align, Box, Circle, GeomType, Plane, PolarLocations, Polygon, Pos, Rot,
+                       SlotCenterToCenter, extrude)
 
 from ..params import gt2_pd
 
 BED_MM = (300.0, 300.0, 300.0)
 CLEAR = {"M2": 2.4, "M3": 3.4, "M4": 4.5, "M5": 5.5, "M6": 6.5, "M8": 8.4}
+INSERT = {"M3": 4.2, "M4": 5.6, "M5": 6.4}      # heat-set insert holes
+SELF_TAP = {"M2": 1.8, "M3": 2.8, "M4": 3.6}    # thread-forming screw pilots
 TESS_TOL_MM = 0.02
 
 GT2_OD_REDUCTION_MM = 0.508      # pulley OD = PD - 2 x pitch-line offset (0.254)
@@ -112,3 +115,33 @@ def gt2_ring(teeth: int, width: float, bore: float):
 
 def rotate_xyz(part, rot: tuple[float, float, float]):
     return Rot(*rot) * part
+
+
+def hull2d(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    return _hull(points)
+
+
+def circle_pts(c: tuple[float, float], r: float, n: int = 32) -> list[tuple[float, float]]:
+    return [(c[0] + r * math.cos(2 * math.pi * k / n), c[1] + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+
+def yz_plate(outline: list[tuple[float, float]], x0: float, x1: float):
+    """Prism from a (y, z) outline, extruded along +x from x0 to x1."""
+    return extrude(Plane.YZ.offset(x0) * Polygon(*outline, align=None), x1 - x0)
+
+
+def yz_hole(y: float, z: float, d: float, x0: float, x1: float, slot_dir: tuple[float, float] | None = None,
+            slot_half: float = 0.0):
+    """Cutting tool along x: round hole, or a slot of +/-slot_half along a (y, z) direction."""
+    if slot_dir is None or slot_half <= 0:
+        sk = Pos(y, z) * Circle(d / 2)
+    else:
+        ang = math.degrees(math.atan2(slot_dir[1], slot_dir[0]))
+        sk = Pos(y, z) * Rot(0, 0, ang) * SlotCenterToCenter(2 * slot_half, d)
+    return extrude(Plane.YZ.offset(x0) * sk, x1 - x0)
+
+
+def xy_slot(x: float, y: float, d: float, z0: float, z1: float, slot_dir: tuple[float, float], slot_half: float):
+    """Cutting tool along z: slot of +/-slot_half along an (x, y) direction."""
+    ang = math.degrees(math.atan2(slot_dir[1], slot_dir[0]))
+    return Pos(0, 0, z0) * extrude(Pos(x, y) * Rot(0, 0, ang) * SlotCenterToCenter(2 * slot_half, d), z1 - z0)

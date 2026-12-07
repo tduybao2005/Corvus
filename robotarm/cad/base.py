@@ -1,0 +1,204 @@
+"""Fixed base: housing with two 6010 seats, bearing clamp ring, base-motor shelf, yaw endstop mount.
+
+Drawn in the base frame (world): z=0 on the playing surface, table top at z=-board_thickness.
+The base motor stands under the shelf with its shaft up; its rear shaft and AS5600 hang below it.
+"""
+from __future__ import annotations
+
+import math
+
+from build123d import Box, Cylinder, Location, Pos, RegularPolygon, Rot, extrude
+
+from ..layout import BEARING_SHOULDER_MM, BaseLevels, BaseParams, TurretParams, base_levels
+from ..params import Drive
+from ..specs import ENCODER_BRIDGE_HOLE_OFFSET_MM, MotorSpec, SwitchSpec, encoder_bridge_holes
+from .common import CLEAR, INSERT, SELF_TAP, xy_slot
+
+__all__ = ["BaseParams", "TurretParams", "bearing_seat_z", "base_motor_xy", "base_motor_placement", "base_housing",
+           "bearing_clamp_ring", "base_motor_shelf", "yaw_endstop_mount", "YAW_SWITCH_DEG", "YAW_ENDSTOP_R_MM",
+           "SHELF_BOLTS", "BRIDGE_ARM_W_MM"]
+
+RIB_DEPTH_MM = 14.0
+RIB_T_MM = 6.0
+GUSSET_T_MM = 6.0
+GUSSET_H_MM = 40.0
+GUSSET_KEEP_OUT_DEG = 30.0       # no top-plate gusset this close to the base-motor direction
+TUBE_WALL_MM = 10.0              # bearing tube: bore radius .. bore radius + this
+CLAMP_PILOT_DEPTH_MM = 12.0
+BOLT_ACCESS_D_MM = 14.0          # hex-key access above each M6 base bolt
+CABLE_HOLE_D_MM = 20.0
+CABLE_HOLE_Z_MM = 10.0          # world z of the cable exit (behind the base motor)
+MOTOR_OPENING_CLEAR_MM = 0.8
+BRIDGE_ARM_W_MM = 8.0            # encoder bridge arm width (robotarm.cad.electronics)
+SHELF_MARGIN_MM = 11.0           # shelf edge beyond the top-plate opening
+SHELF_REAR_MARGIN_MM = 5.0
+SHELF_EDGE_R_MM = 133.0
+SHELF_BOLT_INSET_MM = 5.0
+SHELF_BOLT_DY_MM = 22.0          # shelf bolts at the motor centre +/- this along y
+PILOT_CLEAR_MM = 1.0
+YAW_SWITCH_DEG = 67.5            # world angle (from +x) of the yaw endstop; between bolts and clear of the motor
+YAW_ENDSTOP_R_MM = 115.0
+YAW_SWITCH_LIFT_MM = 10.0        # mount height: puts the switch at the deck lug's height
+ENDSTOP_BLOCK_MM = (34.0, 14.0)
+ENDSTOP_SCREW_X_MM = 13.5
+M2_NUT_AF_MM = 4.4
+M2_NUT_POCKET_MM = 2.0
+
+
+def bearing_seat_z(bp: BaseParams = BaseParams()) -> tuple[float, float]:
+    return base_levels(bp).bearing_z
+
+
+def base_motor_xy(drive: Drive = Drive()) -> tuple[float, float]:
+    return 0.0, -drive.cd_base_mm
+
+
+def base_motor_placement(offset_mm: float = 0.0, bp: BaseParams = BaseParams(), drive: Drive = Drive()) -> Location:
+    """Base motor (MotorSpec frame) with its centre distance changed by offset_mm (+ = away from the axis)."""
+    return Location((0.0, -(drive.cd_base_mm + offset_mm), base_levels(bp).motor_face_z))
+
+
+def _annulus(r_in: float, r_out: float, z0: float, z1: float):
+    h = z1 - z0
+    return Pos(0, 0, z0 + h / 2) * (Cylinder(r_out, h) - Cylinder(r_in, h + 2))
+
+
+def _radial_box(ang_deg: float, r0: float, r1: float, t: float, z0: float, z1: float):
+    box = Pos((r0 + r1) / 2, 0, (z0 + z1) / 2) * Box(r1 - r0, t, z1 - z0)
+    return Rot(0, 0, ang_deg) * box
+
+
+def _motor_opening(bp: BaseParams, motor: MotorSpec, drive: Drive, z0: float, z1: float):
+    cd, slot = drive.cd_base_mm, drive.motor_slot_mm
+    hw = motor.flange_mm / 2 + MOTOR_OPENING_CLEAR_MM
+    y0, y1 = -(cd + slot) - hw, -(cd - slot) + hw
+    body = Pos(0, (y0 + y1) / 2, (z0 + z1) / 2) * Box(2 * hw, y1 - y0, z1 - z0)
+    bx = encoder_bridge_holes(motor)[1][0] + BRIDGE_ARM_W_MM / 2 + MOTOR_OPENING_CLEAR_MM
+    by = slot + BRIDGE_ARM_W_MM / 2 + MOTOR_OPENING_CLEAR_MM
+    arms = Pos(0, -cd, (z0 + z1) / 2) * Box(2 * bx, 2 * by, z1 - z0)
+    return body + arms
+
+
+def shelf_bolts(drive: Drive = Drive(), motor: MotorSpec = MotorSpec()) -> list[tuple[float, float]]:
+    x = _shelf_half_w(motor) - SHELF_BOLT_INSET_MM
+    return [(sx * x, -drive.cd_base_mm + dy) for sx in (-1, 1) for dy in (SHELF_BOLT_DY_MM, -SHELF_BOLT_DY_MM)]
+
+
+
+def _shelf_half_w(motor: MotorSpec) -> float:
+    return motor.flange_mm / 2 + ENCODER_BRIDGE_HOLE_OFFSET_MM + BRIDGE_ARM_W_MM / 2 + MOTOR_OPENING_CLEAR_MM \
+        + SHELF_MARGIN_MM
+
+
+SHELF_BOLTS = shelf_bolts()
+
+
+def _yaw_switch_xy() -> tuple[float, float]:
+    a = math.radians(YAW_SWITCH_DEG)
+    return YAW_ENDSTOP_R_MM * math.cos(a), YAW_ENDSTOP_R_MM * math.sin(a)
+
+
+def _yaw_mount_screws() -> list[tuple[float, float]]:
+    """World XY of the two M3 screws of the yaw endstop mount. Its long side is radial, so the switch lever
+    (on the switch's long side) faces the deck lug as it comes round tangentially."""
+    cx, cy = _yaw_switch_xy()
+    t = math.radians(YAW_SWITCH_DEG)
+    return [(cx + s * ENDSTOP_SCREW_X_MM * math.cos(t), cy + s * ENDSTOP_SCREW_X_MM * math.sin(t)) for s in (-1, 1)]
+
+
+def base_housing(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec(), drive: Drive = Drive()):
+    lv: BaseLevels = base_levels(bp)
+    R = bp.od_mm / 2
+    r_in = R - bp.wall_mm
+    bore_r = bp.bearing.D / 2
+    out = _annulus(r_in, R, lv.bottom_z, lv.motor_face_z)
+    out += _annulus(r_in - bp.flange_in_mm, R, lv.bottom_z, lv.flange_top_z)
+    for k in range(bp.ribs):
+        ang = 180.0 / bp.ribs + k * 360.0 / bp.ribs
+        out += _radial_box(ang, r_in - RIB_DEPTH_MM, r_in + 0.5, RIB_T_MM, lv.flange_top_z - 0.5,
+                           lv.top_plate_bottom_z + 0.5)
+        off = (ang - 270.0 + 180.0) % 360.0 - 180.0
+        if abs(off) > GUSSET_KEEP_OUT_DEG:
+            out += _radial_box(ang, bore_r + TUBE_WALL_MM - 0.5, r_in + 0.5, GUSSET_T_MM,
+                               lv.top_plate_bottom_z - GUSSET_H_MM, lv.top_plate_bottom_z + 0.5)
+    out += Pos(0, 0, (lv.top_plate_bottom_z + lv.motor_face_z) / 2) * Cylinder(R, bp.top_plate_t_mm)
+    lower_bottom = lv.clamp_ring_z[1]
+    out += _annulus(bore_r - BEARING_SHOULDER_MM, bore_r + TUBE_WALL_MM, lower_bottom, lv.top_plate_bottom_z + 0.5)
+    # cuts
+    lower, upper = lv.bearing_z
+    B = bp.bearing.B
+    out -= Pos(0, 0, lower) * Cylinder(bore_r, B)
+    out -= Pos(0, 0, upper) * Cylinder(bore_r, B)
+    out -= Cylinder(bore_r - BEARING_SHOULDER_MM, 400)
+    for k in range(bp.clamp_screws):
+        a = 2 * math.pi * k / bp.clamp_screws
+        pcd_r = bore_r + TUBE_WALL_MM / 2
+        out -= Pos(pcd_r * math.cos(a), pcd_r * math.sin(a), lower_bottom + CLAMP_PILOT_DEPTH_MM / 2) * Cylinder(
+            SELF_TAP["M4"] / 2, CLAMP_PILOT_DEPTH_MM)
+    for k in range(bp.bolt_n):
+        a = 2 * math.pi * k / bp.bolt_n
+        x, y = bp.bolt_pcd_mm / 2 * math.cos(a), bp.bolt_pcd_mm / 2 * math.sin(a)
+        out -= Pos(x, y, (lv.bottom_z + lv.flange_top_z) / 2) * Cylinder(bp.bolt_d_mm / 2, bp.flange_t_mm + 2)
+        out -= Pos(x, y, (lv.top_plate_bottom_z + lv.motor_face_z) / 2) * Cylinder(BOLT_ACCESS_D_MM / 2,
+                                                                                   bp.top_plate_t_mm + 2)
+    out -= _motor_opening(bp, motor, drive, lv.top_plate_bottom_z - GUSSET_H_MM - 1, lv.motor_face_z + 1)
+    for x, y in SHELF_BOLTS:
+        out -= Pos(x, y, lv.motor_face_z - bp.top_plate_t_mm / 2) * Cylinder(INSERT["M4"] / 2, bp.top_plate_t_mm + 0.01)
+    for x, y in _yaw_mount_screws():
+        out -= Pos(x, y, lv.motor_face_z - bp.top_plate_t_mm / 2) * Cylinder(INSERT["M3"] / 2, bp.top_plate_t_mm + 0.01)
+    out -= Pos(0, -R, CABLE_HOLE_Z_MM) * Rot(90, 0, 0) * Cylinder(CABLE_HOLE_D_MM / 2, 4 * bp.wall_mm)
+    return out
+
+
+
+def bearing_clamp_ring(bp: BaseParams = BaseParams()):
+    """Holds the lower 6010 outer race up against the housing shoulder; 6 x M4 into the bearing tube."""
+    lv = base_levels(bp)
+    bore_r = bp.bearing.D / 2
+    z0, z1 = lv.clamp_ring_z
+    ring = _annulus(bore_r - 4.0, bore_r + TUBE_WALL_MM, z0, z1)
+    for k in range(bp.clamp_screws):
+        a = 2 * math.pi * k / bp.clamp_screws
+        r = bore_r + TUBE_WALL_MM / 2
+        ring -= Pos(r * math.cos(a), r * math.sin(a), (z0 + z1) / 2) * Cylinder(CLEAR["M4"] / 2, z1 - z0 + 2)
+    return ring
+
+
+def base_motor_shelf(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec(), drive: Drive = Drive()):
+    """Plate on the top plate that carries the base motor (hanging below); every motor hole is a +/-slot along y."""
+    lv = base_levels(bp)
+    z0, z1 = lv.motor_face_z, lv.shelf_top_z
+    hw = _shelf_half_w(motor)
+    cd, slot = drive.cd_base_mm, drive.motor_slot_mm
+    y_in = -(cd - slot) + motor.flange_mm / 2 + MOTOR_OPENING_CLEAR_MM + SHELF_REAR_MARGIN_MM
+    y_out = -(cd + slot) - motor.flange_mm / 2 - MOTOR_OPENING_CLEAR_MM - SHELF_REAR_MARGIN_MM
+    plate = Pos(0, (y_in + y_out) / 2, (z0 + z1) / 2) * Box(2 * hw, y_in - y_out, z1 - z0)
+    plate &= Pos(0, 0, (z0 + z1) / 2) * Cylinder(SHELF_EDGE_R_MM, z1 - z0)
+    ydir = (0.0, 1.0)
+    hp = motor.hole_pitch_mm / 2
+    plate -= xy_slot(0, -cd, motor.pilot_d_mm + PILOT_CLEAR_MM, z0 - 1, z1 + 1, ydir, slot)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            plate -= xy_slot(sx * hp, -cd + sy * hp, CLEAR["M5"], z0 - 1, z1 + 1, ydir, slot)
+    for hx, hy in encoder_bridge_holes(motor):
+        plate -= xy_slot(hx, -cd + hy, CLEAR["M4"], z0 - 1, z1 + 1, ydir, slot)
+    for x, y in shelf_bolts(drive, motor):
+        plate -= Pos(x, y, (z0 + z1) / 2) * Cylinder(CLEAR["M4"] / 2, z1 - z0 + 2)
+    return plate
+
+
+def _endstop_block(height: float, sw: SwitchSpec):
+    """Block, own frame: bottom on z=0, switch screws (holes of the switch) and M2 nut pockets along Z,
+    two M3 clearance holes at the ends for mounting."""
+    L, W = ENDSTOP_BLOCK_MM
+    blk = Pos(0, 0, height / 2) * Box(L, W, height)
+    for x in (-sw.hole_pitch_mm / 2, sw.hole_pitch_mm / 2):
+        blk -= Pos(x, 0, height / 2) * Cylinder(sw.hole_d_mm / 2, height + 2)
+        blk -= Pos(x, 0, 0) * extrude(RegularPolygon(M2_NUT_AF_MM / math.sqrt(3), 6), M2_NUT_POCKET_MM)
+    for x in (-ENDSTOP_SCREW_X_MM, ENDSTOP_SCREW_X_MM):
+        blk -= Pos(x, 0, height / 2) * Cylinder(CLEAR["M3"] / 2, height + 2)
+    return blk
+
+
+def yaw_endstop_mount(sw: SwitchSpec = SwitchSpec()):
+    return _endstop_block(YAW_SWITCH_LIFT_MM, sw)

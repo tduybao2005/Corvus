@@ -4,10 +4,10 @@ from __future__ import annotations
 from build123d import Align, Box, Cylinder, Pos
 
 from ..specs import AS5600Spec, Bearing, MotorSpec, ServoSpec, SwitchSpec
+from ..layout import PULLEY_FLANGE_T_MM, PULLEY_HUB_MM
 from .common import gt2_ring
 
-PULLEY_HUB_EXTRA_MM = 7.0      # set-screw hub length beyond the toothed part
-PULLEY_FLANGE_T_MM = 1.0
+PULLEY_HUB_EXTRA_MM = PULLEY_HUB_MM   # set-screw hub length beyond the toothed part
 PULLEY_FLANGE_OVER_MM = 1.5    # flange radius beyond the tooth OD
 SWITCH_LEVER_LEN_MM = 16.0
 SWITCH_LEVER_T_MM = 0.6
