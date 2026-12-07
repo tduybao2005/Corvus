@@ -1,0 +1,7 @@
+# cburnett chess pieces
+
+- Author: [Colin M.L. Burnett](https://en.wikipedia.org/wiki/User:Cburnett)
+- Source: https://github.com/lichess-org/lila/tree/master/public/piece/cburnett
+- License: [GPLv2+](https://www.gnu.org/licenses/gpl-2.0.txt) (as listed in lichess's COPYING.md)
+
+File names: `w`/`b` (colour) + `K Q R B N P` (piece). Drawn by `chessgame/gui.py: load_piece_images`.

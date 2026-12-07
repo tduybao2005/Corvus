@@ -54,14 +54,29 @@ def test_font_check_rejects_fonts_without_chess_glyphs():
 def test_find_piece_font_unknown_names_gives_none():
     assert gui.find_piece_font(["no_such_font_xyz"], use_fc_match=False) is None
 
-@pytest.mark.skipif(not DEJAVU.exists(), reason="needs DejaVu Sans")
-def test_board_view_uses_chess_glyph_font_when_available():
+def test_piece_images_load_at_requested_size():
+    imgs = gui.load_piece_images(72)
+    assert set(imgs) == set("KQRBNPkqrbnp")
+    assert {img.get_size() for img in imgs.values()} == {(72, 72)}
+
+def test_piece_images_missing_dir_gives_none(tmp_path):
+    assert gui.load_piece_images(72, directory=tmp_path) is None
+
+def test_board_view_uses_piece_images():
     v = BoardView()
-    assert v.piece_font_path is not None and gui.font_has_chess_glyphs(v.piece_font_path)
+    assert v.piece_style == "images"
+    v.draw(ChessGame().state); v.close()
+
+@pytest.mark.skipif(not DEJAVU.exists(), reason="needs DejaVu Sans")
+def test_board_view_falls_back_to_font_glyphs(monkeypatch):
+    monkeypatch.setattr(gui, "load_piece_images", lambda *a, **k: None)
+    v = BoardView()
+    assert v.piece_style == "glyphs" and gui.font_has_chess_glyphs(v.piece_font_path)
     v.draw(ChessGame().state); v.close()
 
 def test_board_view_falls_back_to_letters(monkeypatch):
+    monkeypatch.setattr(gui, "load_piece_images", lambda *a, **k: None)
     monkeypatch.setattr(gui, "find_piece_font", lambda *a, **k: None)
     v = BoardView()
-    assert v.piece_font_path is None
+    assert v.piece_style == "letters"
     v.draw(ChessGame(fen="4k3/8/8/8/8/8/8/R3K2q w Q - 0 1").state); v.close()   # white in check

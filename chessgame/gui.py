@@ -4,10 +4,13 @@ Only this module and __main__ import pygame; headless training never loads it.
 """
 from __future__ import annotations
 
+import io
 import os
+import re
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame  # noqa: E402
@@ -34,7 +37,32 @@ _WHITE_PIECE, _BLACK_PIECE = (245, 245, 245), (25, 25, 25)
 _FILLED = dict(zip("kqrbnp", "\u265a\u265b\u265c\u265d\u265e\u265f"))   # ♚♛♜♝♞♟
 _OUTLINE = dict(zip("kqrbnp", "\u2654\u2655\u2656\u2657\u2658\u2659"))  # ♔♕♖♗♘♙
 _ALL_GLYPHS = "".join(_FILLED.values()) + "".join(_OUTLINE.values())
+PIECES_DIR = Path(__file__).parent / "assets" / "pieces" / "cburnett"
 PIECE_FONT_NAMES = ("dejavusans", "freeserif", "symbola", "notosanssymbols2", "segoeuisymbol", "applesymbols")
+
+
+def load_piece_images(size: int, directory: str | Path = PIECES_DIR) -> dict[str, pygame.Surface] | None:
+    """The 12 piece SVGs (wK.svg ... bP.svg) drawn at size x size px, keyed by board letter ("K", "p", ...).
+
+    None if a file is missing or this pygame cannot read SVG.
+    """
+    images = {}
+    for letter in "KQRBNPkqrbnp":
+        path = Path(directory) / f"{'w' if letter.isupper() else 'b'}{letter.upper()}.svg"
+        try:
+            svg = path.read_text(encoding="utf-8")
+        except OSError:
+            return None
+        root = re.search(r"<svg\b[^>]*>", svg)
+        if root is None:
+            return None
+        sized = re.sub(r'\s(width|height)="[^"]*"', "", root.group(0))
+        sized = sized.replace("<svg", f'<svg width="{size}" height="{size}"', 1)
+        try:
+            images[letter] = pygame.image.load(io.BytesIO(svg.replace(root.group(0), sized, 1).encode()), "piece.svg")
+        except pygame.error:
+            return None
+    return images
 
 
 def font_has_chess_glyphs(path: str) -> bool:
@@ -111,8 +139,8 @@ class MoveSelector:
 class BoardView:
     """A 640x680 window: board on top, one status line below. Satisfies runner.Viewer.
 
-    Pieces are drawn with the chess symbols of an installed font (e.g. DejaVu Sans);
-    without such a font they fall back to letters in circles.
+    Pieces are the cburnett SVG images in assets/pieces; if this pygame cannot read SVG, the chess
+    symbols of an installed font (e.g. DejaVu Sans); failing both, letters in circles.
     """
 
     def __init__(self, flipped: bool = False):
@@ -122,15 +150,24 @@ class BoardView:
         self.screen = pygame.display.set_mode((BOARD_PX, BOARD_PX + STATUS_PX))
         pygame.display.set_caption("chessgame")
         self._piece_font = pygame.font.Font(None, 46)
-        self.piece_font_path = find_piece_font()
-        self._glyphs: dict[str, list[pygame.Surface]] | None = None
-        if self.piece_font_path is not None:
-            font = pygame.font.Font(self.piece_font_path, int(SQUARE_PX * 0.78))
-            self._glyphs = {}
+        # Piece drawing, best first: SVG images ("images"), font chess symbols ("glyphs"), letters in circles.
+        self.piece_font_path: str | None = None
+        self._piece_images: dict[str, list[pygame.Surface]] | None = None
+        images = load_piece_images(int(SQUARE_PX * 0.9))
+        if images is not None:
+            self.piece_style = "images"
+            self._piece_images = {p: [img.convert_alpha()] for p, img in images.items()}
+        elif (font_path := find_piece_font()) is not None:
+            self.piece_style = "glyphs"
+            self.piece_font_path = font_path
+            font = pygame.font.Font(font_path, int(SQUARE_PX * 0.78))
+            self._piece_images = {}
             for k in "kqrbnp":
-                self._glyphs[k.upper()] = [font.render(_FILLED[k], True, _WHITE_PIECE),
-                                           font.render(_OUTLINE[k], True, _BLACK_PIECE)]
-                self._glyphs[k] = [font.render(_FILLED[k], True, _BLACK_PIECE)]
+                self._piece_images[k.upper()] = [font.render(_FILLED[k], True, _WHITE_PIECE),
+                                                 font.render(_OUTLINE[k], True, _BLACK_PIECE)]
+                self._piece_images[k] = [font.render(_FILLED[k], True, _BLACK_PIECE)]
+        else:
+            self.piece_style = "letters"
         self._label_font = pygame.font.Font(None, 18)
         self._status_font = pygame.font.Font(None, 28)
         self._selector = MoveSelector()
@@ -180,10 +217,10 @@ class BoardView:
                     color = _SELECTED
                 pygame.draw.rect(scr, color, rect)
                 piece = state.board[r][c]
-                if piece != "." and self._glyphs is not None:
+                if piece != "." and self._piece_images is not None:
                     if state.in_check and piece == king:
                         pygame.draw.circle(scr, _CHECK, rect.center, int(SQUARE_PX * 0.42))
-                    for image in self._glyphs[piece]:
+                    for image in self._piece_images[piece]:
                         scr.blit(image, image.get_rect(center=rect.center))
                 elif piece != ".":
                     white = piece.isupper()
