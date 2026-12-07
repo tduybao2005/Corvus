@@ -143,10 +143,12 @@ class BoardView:
     symbols of an installed font (e.g. DejaVu Sans); failing both, letters in circles.
     """
 
-    def __init__(self, flipped: bool = False):
+    def __init__(self, flipped: bool = False, end_pause_ms: int = 0):
         pygame.display.init()
         pygame.font.init()
         self.flipped = flipped
+        self.end_pause_ms = end_pause_ms     # extra time on a finished game's last position
+        self._clicks: list[tuple[int, int]] = []
         self.screen = pygame.display.set_mode((BOARD_PX, BOARD_PX + STATUS_PX))
         pygame.display.set_caption("chessgame")
         self._piece_font = pygame.font.Font(None, 46)
@@ -173,13 +175,16 @@ class BoardView:
         self._selector = MoveSelector()
 
     def show(self, state: GameState, delay_ms: int = 0) -> None:
-        """Draw state, then keep the window responsive for delay_ms. Closing the window raises StopRun."""
+        """Draw state, then keep the window responsive for delay_ms (at least end_pause_ms once the game
+        is over). Clicks made while this position is on screen are kept for the next wait_for_move;
+        older ones are dropped. Closing the window raises StopRun."""
+        self._pump(None)                     # input from before this position appeared: only QUIT counts
+        self._clicks.clear()
         self.draw(state)
-        deadline = time.monotonic() + max(0, delay_ms) / 1000
+        wait_ms = max(delay_ms, self.end_pause_ms) if state.is_over else delay_ms
+        deadline = time.monotonic() + max(0, wait_ms) / 1000
         while True:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    raise StopRun
+            self._pump(self._clicks)
             if time.monotonic() >= deadline:
                 return
             time.sleep(0.01)
@@ -187,20 +192,34 @@ class BoardView:
     def wait_for_move(self, state: GameState) -> str:
         """Block until the user clicks a legal move. Closing the window raises StopRun."""
         self._selector.selected = None
+        pending, self._clicks = self._clicks, []
+        for pos in pending:                  # clicks already made while show() was waiting
+            move = self._click(pos, state)
+            if move is not None:
+                return move
         self.draw(state)
         while True:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     raise StopRun
                 if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    square = square_at(*event.pos, flipped=self.flipped)
-                    if square is None:
-                        continue
-                    move = self._selector.click(square, state)
+                    move = self._click(event.pos, state)
                     if move is not None:
                         return move
                     self.draw(state)
             time.sleep(0.01)
+
+    def _click(self, pos: tuple[int, int], state: GameState) -> str | None:
+        square = square_at(*pos, flipped=self.flipped)
+        return None if square is None else self._selector.click(square, state)
+
+    def _pump(self, clicks: list[tuple[int, int]] | None) -> None:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                raise StopRun
+            if clicks is not None and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                clicks.append(event.pos)
+                del clicks[:-16]             # nobody reads them when no human plays: keep it bounded
 
     def draw(self, state: GameState, status: str | None = None) -> None:
         scr = self.screen

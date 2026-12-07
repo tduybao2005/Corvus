@@ -40,8 +40,10 @@ Tham số:
 - `--white` / `--black`: `random`, `human` (chỉ với `play`), hoặc `module.path:ClassName`. `my_agent:MyAgent` nghĩa là class `MyAgent` trong file `my_agent.py` đặt ở thư mục gốc project. Class được tạo **không tham số** (`MyAgent()`), nên load weight trong `__init__`.
 - Cùng 1 spec cho cả 2 bên thì chỉ tạo **1 object** (self-play). Muốn 2 model độc lập thì dùng Python API và truyền 2 object khác nhau vào `run_episodes`.
 - `--episodes N`: số ván (mặc định `play` 1, `run` 100). `--max-plies N`: cắt ván sau N nửa nước (ply; mặc định 400 = 200 nước đầy đủ). `--save-dir DIR`: lưu từng ván vào `DIR/run_<thời gian>/game_000001.json`, …; mỗi lần chạy tạo thư mục mới, không bao giờ ghi đè.
-- `run --alternate-colors`: đổi màu 2 agent sau mỗi ván. `play --delay MS`: dừng MS mili giây sau mỗi nước để kịp nhìn.
-- Trong cửa sổ `play`: click quân, rồi click ô đích. Tốt lên hàng cuối tự phong **hậu**. Đóng cửa sổ thì dừng: các ván đã xong vẫn được lưu và đếm, ván đang dở bị bỏ.
+- `run --alternate-colors`: đổi màu 2 agent sau mỗi ván.
+- `play --delay MS`: dừng MS mili giây sau mỗi nước để kịp nhìn (mặc định 300). Click trong lúc dừng vẫn được tính.
+- `play --end-pause MS`: giữ thế cờ cuối của mỗi ván MS mili giây trước khi sang ván mới (mặc định 2000).
+- Trong cửa sổ `play`: click quân, rồi click ô đích. Tốt lên hàng cuối tự phong **hậu**. Đóng cửa sổ thì dừng: các ván đã xong vẫn được lưu và đếm, ván đang dở bị bỏ. Hết ván cuối, cửa sổ giữ nguyên thế cờ cuối tới khi đóng hoặc bấm `Esc`.
 - Trong `replay`: `→`/`←` tiến/lùi 1 nước, `Home`/`End` về đầu/cuối, `Esc` hoặc đóng cửa sổ để thoát.
 
 Cuối mỗi lần `play`/`run`, terminal in 1 dòng: `episodes=1000 white_wins=.. black_wins=.. draws=.. truncated=.. stopped_early=False saved=games/run_...` (chính là `RunSummary`).

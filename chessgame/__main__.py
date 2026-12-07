@@ -44,6 +44,8 @@ def _parser() -> argparse.ArgumentParser:
         cmd.add_argument("--max-plies", type=_int_at_least(1), default=400, help="cut a game off after this many half-moves (plies); 400 = 200 full moves")
         cmd.add_argument("--save-dir", help="save each finished game as JSON under DIR/run_<timestamp>/")
     play.add_argument("--delay", type=_int_at_least(0), default=300, help="ms to wait after each move")
+    play.add_argument("--end-pause", type=_int_at_least(0), default=2000,
+                      help="ms to keep each finished game's last position on screen")
     run.add_argument("--alternate-colors", action="store_true", help="swap white/black every other game")
 
     replay = sub.add_parser("replay", help="step through a saved game (Left/Right/Home/End, Esc quits)")
@@ -82,7 +84,7 @@ def _play(args: argparse.Namespace) -> int:
 
     specs = (args.white, args.black)
     agents = _load_agents(s for s in specs if s != "human")   # bad spec fails before a window opens
-    view = gui.BoardView(flipped=(args.black == "human" and args.white != "human"))
+    view = gui.BoardView(flipped=(args.black == "human" and args.white != "human"), end_pause_ms=args.end_pause)
     try:
         if "human" in specs:
             agents["human"] = gui.HumanAgent(view)
@@ -90,7 +92,7 @@ def _play(args: argparse.Namespace) -> int:
         summary = run_episodes(agents[args.white], agents[args.black], args.episodes, max_plies=args.max_plies,
                                save_dir=args.save_dir, view=view, delay_ms=args.delay)
         _print_summary(summary)
-        if "human" in specs and not summary.stopped_early:
+        if not summary.stopped_early:
             print("Close the window (or press Esc) to exit.")
             view.wait_closed()
     finally:

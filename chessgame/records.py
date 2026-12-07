@@ -56,6 +56,14 @@ def load_record(path: str | Path) -> GameRecord:
     missing = [f.name for f in fields(GameRecord) if f.name not in data]
     if missing:
         raise ValueError(f"{path}: not a valid game file (missing {', '.join(missing)})")
+    wrong = [name for name in ("start_fen", "result", "white", "black", "created_at")
+             if not isinstance(data[name], str)]
+    if not (data["termination"] is None or isinstance(data["termination"], str)):
+        wrong.append("termination")
+    if not (isinstance(data["moves"], list) and all(isinstance(m, str) for m in data["moves"])):
+        wrong.append("moves")
+    if wrong:
+        raise ValueError(f"{path}: not a valid game file (wrong type for {', '.join(wrong)})")
     return GameRecord(**{f.name: data[f.name] for f in fields(GameRecord)})
 
 

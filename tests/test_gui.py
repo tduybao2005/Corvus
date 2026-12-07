@@ -80,3 +80,24 @@ def test_board_view_falls_back_to_letters(monkeypatch):
     v = BoardView()
     assert v.piece_style == "letters"
     v.draw(ChessGame(fen="4k3/8/8/8/8/8/8/R3K2q w Q - 0 1").state); v.close()   # white in check
+
+import threading, time
+
+def test_clicks_during_delay_are_kept_older_clicks_dropped():
+    v = BoardView(); pygame.event.clear(); st = ChessGame().state
+    click("e2"); click("e4")                                  # made before this position was shown
+    later = threading.Timer(0.05, lambda: (click("d2"), click("d4")))
+    guard = threading.Timer(2.0, lambda: pygame.event.post(pygame.event.Event(pygame.QUIT)))
+    later.start(); guard.start()
+    try:
+        v.show(st, 300); later.join()
+        assert HumanAgent(v).select_move(st) == "d2d4"
+    finally:
+        guard.cancel(); v.close()
+
+def test_end_pause_holds_finished_position_only():
+    v = BoardView(end_pause_ms=200)
+    over = ChessGame(fen="7k/5Q2/6K1/8/8/8/8/8 b - - 0 1").state       # stalemate
+    t = time.monotonic(); v.show(over, 0); assert time.monotonic() - t >= 0.2
+    t = time.monotonic(); v.show(ChessGame().state, 0); assert time.monotonic() - t < 0.15
+    v.close()

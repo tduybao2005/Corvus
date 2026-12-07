@@ -1,5 +1,6 @@
 import pygame, pytest
 from chessgame.__main__ import main
+from chessgame.agents import RandomAgent
 from chessgame.gui import BoardView, run_replay
 from chessgame.runner import StopRun
 from tests.helpers import fools_record
@@ -17,8 +18,24 @@ def test_run_rejects_bad_agent(capsys, spec):
 def test_replay_bad_path(tmp_path):
     assert main(["replay", str(tmp_path / "missing.json")]) == 2
 
-def test_play_ai_vs_ai_window():
-    assert main(["play", "--white", "random", "--black", "random", "--max-plies", "6", "--delay", "0"]) == 0
+class QuitWhenDone(RandomAgent):
+    def __init__(self): super().__init__(0)
+    def on_episode_end(self, rec, colors): pygame.event.post(pygame.event.Event(pygame.QUIT))
+
+def test_play_ai_vs_ai_holds_last_position_until_closed(capsys, monkeypatch):
+    seen, real_close = {}, BoardView.close
+    def close(self): seen["quit_pending"] = pygame.event.peek(pygame.QUIT); real_close(self)
+    monkeypatch.setattr(BoardView, "close", close)
+    assert main(["play", "--white", "tests.test_cli:QuitWhenDone", "--black", "random",
+                 "--max-plies", "6", "--delay", "0", "--end-pause", "0"]) == 0
+    assert "stopped_early=False" in capsys.readouterr().out
+    assert seen["quit_pending"] is False      # QUIT (posted after the game) was what closed the window
+
+def test_replay_rejects_file_with_null_moves(tmp_path):
+    import json
+    from dataclasses import asdict
+    p = tmp_path / "g.json"; data = asdict(fools_record()); data["moves"] = None; p.write_text(json.dumps(data))
+    assert main(["replay", str(p)]) == 2
 
 def test_play_window_closed_exits_zero(capsys, monkeypatch):
     def closed(self, state): raise StopRun   # QUIT → StopRun đã test ở Task 6

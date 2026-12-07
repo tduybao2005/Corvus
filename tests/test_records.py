@@ -29,3 +29,13 @@ def test_replay_cursor_navigation():
 def test_replay_cursor_rejects_illegal_record():
     rec = fools_record(); rec.moves = ["e2e5"]
     with pytest.raises(ValueError): ReplayCursor(rec)
+
+import json
+from dataclasses import asdict
+
+@pytest.mark.parametrize("field,value", [("moves", None), ("moves", "e2e4"), ("moves", [1]),
+                                         ("start_fen", 5), ("termination", 3), ("white", None)])
+def test_load_rejects_wrong_field_types(tmp_path, field, value):
+    data = asdict(fools_record()); data[field] = value
+    p = tmp_path / "bad.json"; p.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="bad.json"): load_record(p)
