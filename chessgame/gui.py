@@ -5,6 +5,8 @@ Only this module and __main__ import pygame; headless training never loads it.
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import time
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
@@ -27,6 +29,42 @@ _CHECK = (220, 40, 40)
 _DOT = (60, 60, 60)
 _STATUS_BG, _STATUS_FG = (40, 40, 40), (230, 230, 230)
 _WHITE_PIECE, _BLACK_PIECE = (245, 245, 245), (25, 25, 25)
+
+# Unicode chess symbols: a white piece is the filled shape in white with the outline shape on top.
+_FILLED = dict(zip("kqrbnp", "\u265a\u265b\u265c\u265d\u265e\u265f"))   # ♚♛♜♝♞♟
+_OUTLINE = dict(zip("kqrbnp", "\u2654\u2655\u2656\u2657\u2658\u2659"))  # ♔♕♖♗♘♙
+_ALL_GLYPHS = "".join(_FILLED.values()) + "".join(_OUTLINE.values())
+PIECE_FONT_NAMES = ("dejavusans", "freeserif", "symbola", "notosanssymbols2", "segoeuisymbol", "applesymbols")
+
+
+def font_has_chess_glyphs(path: str) -> bool:
+    """True if the font file draws all 12 chess symbols (missing glyphs all render as the same box)."""
+    pygame.font.init()
+    try:
+        font = pygame.font.Font(path, 40)
+    except (OSError, pygame.error):
+        return False
+    renders = {pygame.image.tobytes(font.render(g, True, (0, 0, 0)), "RGBA") for g in _ALL_GLYPHS}
+    return len(renders) == len(_ALL_GLYPHS)
+
+
+def find_piece_font(names: tuple[str, ...] | list[str] = PIECE_FONT_NAMES, use_fc_match: bool = True) -> str | None:
+    """Path of an installed font with chess symbols, or None (the board then draws letters in circles)."""
+    pygame.font.init()
+    candidates: list[str | None] = []
+    if use_fc_match and shutil.which("fc-match"):
+        charset = " ".join(f"{ord(g):x}" for g in _ALL_GLYPHS)
+        try:
+            out = subprocess.run(["fc-match", "-f", "%{file}", f":charset={charset}"],
+                                 capture_output=True, text=True, timeout=5).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        candidates.append(out or None)
+    candidates += [pygame.font.match_font(name) for name in names]
+    for path in candidates:
+        if path and font_has_chess_glyphs(path):
+            return path
+    return None
 
 
 def square_at(x: int, y: int, flipped: bool = False) -> str | None:
@@ -71,7 +109,11 @@ class MoveSelector:
 
 
 class BoardView:
-    """A 640x680 window: board on top, one status line below. Satisfies runner.Viewer."""
+    """A 640x680 window: board on top, one status line below. Satisfies runner.Viewer.
+
+    Pieces are drawn with the chess symbols of an installed font (e.g. DejaVu Sans);
+    without such a font they fall back to letters in circles.
+    """
 
     def __init__(self, flipped: bool = False):
         pygame.display.init()
@@ -80,6 +122,15 @@ class BoardView:
         self.screen = pygame.display.set_mode((BOARD_PX, BOARD_PX + STATUS_PX))
         pygame.display.set_caption("chessgame")
         self._piece_font = pygame.font.Font(None, 46)
+        self.piece_font_path = find_piece_font()
+        self._glyphs: dict[str, list[pygame.Surface]] | None = None
+        if self.piece_font_path is not None:
+            font = pygame.font.Font(self.piece_font_path, int(SQUARE_PX * 0.78))
+            self._glyphs = {}
+            for k in "kqrbnp":
+                self._glyphs[k.upper()] = [font.render(_FILLED[k], True, _WHITE_PIECE),
+                                           font.render(_OUTLINE[k], True, _BLACK_PIECE)]
+                self._glyphs[k] = [font.render(_FILLED[k], True, _BLACK_PIECE)]
         self._label_font = pygame.font.Font(None, 18)
         self._status_font = pygame.font.Font(None, 28)
         self._selector = MoveSelector()
@@ -129,7 +180,12 @@ class BoardView:
                     color = _SELECTED
                 pygame.draw.rect(scr, color, rect)
                 piece = state.board[r][c]
-                if piece != ".":
+                if piece != "." and self._glyphs is not None:
+                    if state.in_check and piece == king:
+                        pygame.draw.circle(scr, _CHECK, rect.center, int(SQUARE_PX * 0.42))
+                    for image in self._glyphs[piece]:
+                        scr.blit(image, image.get_rect(center=rect.center))
+                elif piece != ".":
                     white = piece.isupper()
                     radius = int(SQUARE_PX * 0.38)
                     pygame.draw.circle(scr, _WHITE_PIECE if white else _BLACK_PIECE, rect.center, radius)

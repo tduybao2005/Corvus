@@ -38,3 +38,30 @@ def test_headless_modules_do_not_import_pygame():
         "import sys, chessgame, chessgame.runner, chessgame.records, chessgame.agents; print('pygame' in sys.modules)"],
         capture_output=True, text=True, check=True).stdout.strip()
     assert out == "False"
+
+import os
+from pathlib import Path
+from chessgame import gui
+
+DEJAVU = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+
+def test_font_check_rejects_fonts_without_chess_glyphs():
+    pygame.font.init()
+    default = os.path.join(os.path.dirname(pygame.__file__), pygame.font.get_default_font())
+    assert gui.font_has_chess_glyphs(default) is False
+    assert gui.font_has_chess_glyphs("/no/such/font.ttf") is False
+
+def test_find_piece_font_unknown_names_gives_none():
+    assert gui.find_piece_font(["no_such_font_xyz"], use_fc_match=False) is None
+
+@pytest.mark.skipif(not DEJAVU.exists(), reason="needs DejaVu Sans")
+def test_board_view_uses_chess_glyph_font_when_available():
+    v = BoardView()
+    assert v.piece_font_path is not None and gui.font_has_chess_glyphs(v.piece_font_path)
+    v.draw(ChessGame().state); v.close()
+
+def test_board_view_falls_back_to_letters(monkeypatch):
+    monkeypatch.setattr(gui, "find_piece_font", lambda *a, **k: None)
+    v = BoardView()
+    assert v.piece_font_path is None
+    v.draw(ChessGame(fen="4k3/8/8/8/8/8/8/R3K2q w Q - 0 1").state); v.close()   # white in check
