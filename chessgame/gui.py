@@ -11,6 +11,7 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame  # noqa: E402
 
 from .agents import Agent  # noqa: E402
+from .records import GameRecord, ReplayCursor  # noqa: E402
 from .runner import StopRun  # noqa: E402
 from .state import GameState  # noqa: E402
 
@@ -150,6 +151,14 @@ class BoardView:
         scr.blit(text, text.get_rect(midleft=(12, BOARD_PX + STATUS_PX // 2)))
         pygame.display.flip()
 
+    def wait_closed(self) -> None:
+        """Keep the last drawn position on screen until the window is closed or Esc is pressed."""
+        while True:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
+                    return
+            time.sleep(0.01)
+
     def close(self) -> None:
         pygame.display.quit()
 
@@ -163,3 +172,27 @@ class HumanAgent(Agent):
 
     def select_move(self, state: GameState) -> str:
         return self.view.wait_for_move(state)
+
+
+def run_replay(record: GameRecord, view: BoardView) -> int:
+    """Step through a saved game: Right/Left one move, Home/End jump. Esc or closing returns the position."""
+    cursor = ReplayCursor(record)
+    pygame.display.set_caption(f"{record.white} (white) vs {record.black} (black)")
+    result = f"{record.result} ({record.termination})" if record.termination else record.result
+    keys = {pygame.K_RIGHT: cursor.forward, pygame.K_LEFT: cursor.back,
+            pygame.K_HOME: cursor.to_start, pygame.K_END: cursor.to_end}
+    dirty = True
+    while True:
+        if dirty:
+            view.draw(cursor.state, status=f"ply {cursor.position}/{cursor.length} | {result}")
+            dirty = False
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return cursor.position
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    return cursor.position
+                if event.key in keys:
+                    keys[event.key]()
+                    dirty = True
+        time.sleep(0.01)
