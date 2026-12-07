@@ -58,15 +58,10 @@ class ChessGame:
     def step(self, move: str) -> StepResult:
         if self._state.is_over:
             raise GameOverError(f"game is over ({self._state.termination}); call reset()")
-        if not isinstance(move, str):
+        # Only the exact strings in legal_moves: python-chess alone would also take "e1h1" as castling.
+        if not isinstance(move, str) or move not in self._state.legal_moves:
             raise IllegalMoveError(f"illegal move {move!r} at {self._state.fen}")
-        try:
-            mv = chess.Move.from_uci(move)
-        except ValueError:
-            raise IllegalMoveError(f"illegal move {move!r} at {self._state.fen}") from None
-        if not self._board.is_legal(mv):
-            raise IllegalMoveError(f"illegal move {move!r} at {self._state.fen}")
-        self._board.push(mv)
+        self._board.push(chess.Move.from_uci(move))
         self._state = s = self._compute_state()
         truncated = s.termination == "max_plies"
         terminated = s.is_over and not truncated

@@ -83,3 +83,23 @@ def test_same_timestamp_still_gets_new_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "datetime", Frozen)
     paths = {run_episodes(RandomAgent(), RandomAgent(), 1, max_plies=2, save_dir=tmp_path).save_path for _ in range(3)}
     assert len(paths) == 3 and len(list(tmp_path.glob("run_*/game_*.json"))) == 3
+
+class EndView:
+    def __init__(self): self.n = 0
+    def show(self, state, delay_ms):
+        self.n += 1
+        if state.is_over: raise StopRun
+
+def test_closing_on_final_position_keeps_the_game(tmp_path):
+    w, b = Counting(1), Counting(2)
+    s = run_episodes(w, b, 3, max_plies=2, view=EndView(), save_dir=tmp_path)
+    assert (s.episodes, s.truncated, s.stopped_early) == (1, 1, True)
+    assert len(list(tmp_path.glob("run_*/game_*.json"))) == 1
+    assert len(w.ends) == len(b.ends) == 1
+
+def test_stop_in_end_hooks_still_runs_both_and_keeps_game():
+    class StopOnEnd(Counting):
+        def on_episode_end(self, rec, colors): super().on_episode_end(rec, colors); raise StopRun
+    w, b = StopOnEnd(1), Counting(2)
+    s = run_episodes(w, b, 3, max_plies=2)
+    assert (s.episodes, s.stopped_early, len(w.ends), len(b.ends)) == (1, True, 1, 1)

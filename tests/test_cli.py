@@ -64,3 +64,14 @@ class Crashing(RandomAgent):
 def test_errors_from_agent_code_keep_their_traceback():
     with pytest.raises(ValueError, match="user's model"):
         main(["run", "--white", "tests.test_cli:Crashing", "--black", "random", "--episodes", "1"])
+
+class BrokenInit(RandomAgent):
+    def __init__(self): raise ValueError("bad layer size 0")
+
+def test_error_in_agent_constructor_keeps_traceback():
+    with pytest.raises(ValueError, match="bad layer size"):
+        main(["run", "--white", "tests.test_cli:BrokenInit", "--black", "random", "--episodes", "1"])
+
+def test_max_plies_help_says_half_moves(capsys):
+    with pytest.raises(SystemExit): main(["run", "--help"])
+    assert "half-moves" in capsys.readouterr().out

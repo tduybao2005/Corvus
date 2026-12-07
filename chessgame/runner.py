@@ -68,6 +68,7 @@ def run_episodes(
         for i in range(n_episodes):
             w, b = (black, white) if alternate_colors and i % 2 == 1 else (white, black)
             players = {"w": w, "b": b}
+            stop = False
             state = game.reset()
             if view is not None:
                 view.show(state, 0)
@@ -81,10 +82,16 @@ def run_episodes(
                     raise IllegalMoveError(
                         f"{agent.name} ({color}) returned illegal move {move!r} at {state.fen}"
                     ) from None
-                agent.on_step(Transition(state, move, r.reward, r.state, r.terminated, r.truncated))
+                transition = Transition(state, move, r.reward, r.state, r.terminated, r.truncated)
                 state = r.state
-                if view is not None:
-                    view.show(state, delay_ms)
+                try:
+                    agent.on_step(transition)
+                    if view is not None:
+                        view.show(state, delay_ms)
+                except StopRun:
+                    if not state.is_over:
+                        raise
+                    stop = True        # the game is finished: keep it, stop afterwards
             record = GameRecord.from_game(game, white=w.name, black=b.name)
             if summary.save_path is not None:
                 save_record(record, summary.save_path, i + 1)
@@ -97,11 +104,13 @@ def run_episodes(
                 summary.draws += 1
             else:
                 summary.truncated += 1
-            if w is b:
-                w.on_episode_end(record, ("w", "b"))
-            else:
-                w.on_episode_end(record, ("w",))
-                b.on_episode_end(record, ("b",))
+            for agent, colors in [(w, ("w", "b"))] if w is b else [(w, ("w",)), (b, ("b",))]:
+                try:
+                    agent.on_episode_end(record, colors)
+                except StopRun:
+                    stop = True        # still let the other agent see the finished game
+            if stop:
+                raise StopRun
     except StopRun:
         summary.stopped_early = True
     return summary

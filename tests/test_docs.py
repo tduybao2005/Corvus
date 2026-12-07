@@ -14,3 +14,12 @@ def test_inputs_doc_mentions_every_field():
 def test_inputs_doc_mentions_api():
     for name in ["select_move", "on_step", "on_episode_end", "reset", "step", "undo", "copy", "run_episodes", "ReplayCursor"]:
         assert f"`{name}" in DOC, name
+
+def test_python_snippets_compile():
+    import re
+    for i, block in enumerate(re.findall(r"```python\n(.*?)```", DOC, re.S)):
+        compile(block, f"INPUTS.md python block {i}", "exec")
+
+def test_max_plies_documented_as_half_moves():
+    line = next(l for l in DOC.splitlines() if "`--max-plies N`" in l)
+    assert "nửa nước" in line

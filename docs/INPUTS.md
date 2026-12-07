@@ -39,7 +39,7 @@ Mọi lệnh dưới đây chạy từ thư mục gốc project, dùng `.venv/bi
 Tham số:
 - `--white` / `--black`: `random`, `human` (chỉ với `play`), hoặc `module.path:ClassName`. `my_agent:MyAgent` nghĩa là class `MyAgent` trong file `my_agent.py` đặt ở thư mục gốc project. Class được tạo **không tham số** (`MyAgent()`), nên load weight trong `__init__`.
 - Cùng 1 spec cho cả 2 bên thì chỉ tạo **1 object** (self-play). Muốn 2 model độc lập thì dùng Python API và truyền 2 object khác nhau vào `run_episodes`.
-- `--episodes N`: số ván (mặc định `play` 1, `run` 100). `--max-plies N`: cắt ván sau N nước (mặc định 400). `--save-dir DIR`: lưu từng ván vào `DIR/run_<thời gian>/game_000001.json`, …; mỗi lần chạy tạo thư mục mới, không bao giờ ghi đè.
+- `--episodes N`: số ván (mặc định `play` 1, `run` 100). `--max-plies N`: cắt ván sau N nửa nước (ply; mặc định 400 = 200 nước đầy đủ). `--save-dir DIR`: lưu từng ván vào `DIR/run_<thời gian>/game_000001.json`, …; mỗi lần chạy tạo thư mục mới, không bao giờ ghi đè.
 - `run --alternate-colors`: đổi màu 2 agent sau mỗi ván. `play --delay MS`: dừng MS mili giây sau mỗi nước để kịp nhìn.
 - Trong cửa sổ `play`: click quân, rồi click ô đích. Tốt lên hàng cuối tự phong **hậu**. Đóng cửa sổ thì dừng: các ván đã xong vẫn được lưu và đếm, ván đang dở bị bỏ.
 - Trong `replay`: `→`/`←` tiến/lùi 1 nước, `Home`/`End` về đầu/cuối, `Esc` hoặc đóng cửa sổ để thoát.
@@ -108,8 +108,8 @@ Mọi field đều được tính trong `chessgame/game.py: ChessGame._compute_s
 | `last_move` | `str \| None` | Nước vừa đi (UCI), `None` nếu chưa đi nước nào | `"e2e4"` | `_compute_state` ← `Board.move_stack[-1]` |
 | `fen` | `str` | FEN đầy đủ của thế cờ. Hợp làm key cho dict/cache | `"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"` | `_compute_state` ← `Board.fen()` |
 | `is_over` | `bool` | Ván đã kết thúc (theo luật hoặc bị cắt `max_plies`) | `False` | `_compute_state` (xem 4.6) |
-| `result` | `str` | `"1-0"` trắng thắng, `"0-1"` đen thắng, `"1/2-1/2"` hòa, `"*"` chưa xong hoặc bị cắt | `"*"` | `_compute_state` ← `Board.outcome().result()` |
-| `termination` | `str \| None` | Lý do kết thúc (danh sách ở 4.6). `None` khi ván còn đang chơi | `"checkmate"` | `_compute_state` ← `Board.outcome().termination` |
+| `result` | `str` | `"1-0"` trắng thắng, `"0-1"` đen thắng, `"1/2-1/2"` hòa, `"*"` chưa xong hoặc bị cắt | `"*"` | `_compute_state`: `Board.outcome().result()`; tự đặt `"1/2-1/2"` cho 50 nước / lặp 3 lần, `"*"` cho `max_plies` |
+| `termination` | `str \| None` | Lý do kết thúc (danh sách ở 4.6). `None` khi ván còn đang chơi | `"checkmate"` | `_compute_state`: `Board.outcome().termination`, rồi `Board.halfmove_clock >= 100` → `"fifty_moves"`, `Board.is_repetition(3)` → `"threefold_repetition"`, `ply >= max_plies` → `"max_plies"` |
 
 ### 3.2 `StepResult` (`chessgame/state.py`): kết quả 1 nước đi
 
@@ -211,7 +211,7 @@ Luôn là `"w"` (trắng) hoặc `"b"` (đen): `GameState.turn`, `colors` trong 
 - Nước đi là chuỗi `ô_đi + ô_đến`, ví dụ `"e2e4"` hoặc `"g1f3"`.
 - Nhập thành là nước của vua: `"e1g1"` (cánh vua), `"e1c1"` (cánh hậu).
 - Phong cấp thêm hậu tố `q`/`r`/`b`/`n`, ví dụ `"e7e8q"`. **Bắt buộc** có hậu tố: `"e7e8"` là nước sai.
-- Nước model trả về phải nằm trong `state.legal_moves`. Nếu không, `ChessGame.step` raise `IllegalMoveError`, và `run_episodes` raise lại kèm tên agent, nước đi và FEN. Game không tự bỏ qua nước sai.
+- Nước model trả về phải là đúng 1 chuỗi trong `state.legal_moves` (ví dụ nhập thành phải là `"e1g1"`; `"e1h1"` bị từ chối). Nếu không, `ChessGame.step` raise `IllegalMoveError`, và `run_episodes` raise lại kèm tên agent, nước đi và FEN. Game không tự bỏ qua nước sai.
 
 ### 4.5 Reward, `terminated`, `truncated`
 
@@ -269,7 +269,7 @@ class MyAgent(Agent):
 Chạy thử: `python -m chessgame run --white my_agent:MyAgent --black random --episodes 1000 --save-dir games`.
 
 - `name`: mặc định là tên class (`"MyAgent"`), được ghi vào `GameRecord.white` / `black`. Đổi bằng `self.name = "..."` trong `__init__`.
-- Muốn dừng sớm (ví dụ model đã đủ tốt) thì `raise StopRun` (`from chessgame import StopRun`) trong bất kỳ hook nào. `run_episodes` trả về `RunSummary` với `stopped_early=True`.
+- Muốn dừng sớm (ví dụ model đã đủ tốt) thì `raise StopRun` (`from chessgame import StopRun`) trong bất kỳ hook nào. `run_episodes` trả về `RunSummary` với `stopped_early=True`. Nếu ván đã kết thúc (raise trong `on_step` của nước cuối hoặc trong `on_episode_end`), ván đó vẫn được lưu và đếm, và agent còn lại vẫn nhận `on_episode_end`.
 - Dùng Python API thay CLI, ví dụ chạy nhiều epoch, mỗi epoch 100 ván:
 
 ```python
@@ -313,7 +313,7 @@ for path in sorted(Path("games").glob("run_*/game_*.json")):
 
 | Thao tác | Ý nghĩa |
 |---|---|
-| `ChessGame(fen=None, max_plies=400)` | Tạo game. `max_plies=None` thì không giới hạn. FEN sai thì `ValueError` |
+| `ChessGame(fen=None, max_plies=400)` | Tạo game. `max_plies` tính bằng nửa nước (ply), `None` thì không giới hạn. FEN sai thì `ValueError` |
 | `reset(fen=None)` | Về thế bắt đầu. Truyền `fen` để đổi luôn thế bắt đầu (`start_fen`) |
 | `step(move)` | Đi 1 nước và trả `StepResult`. Nước sai thì `IllegalMoveError` (state không đổi). Đi tiếp khi ván đã xong thì `GameOverError` |
 | `undo()` | Pop nước cuối (stack), trả về UCI của nước đó. Mở lại được ván đã kết thúc. Stack rỗng thì `IndexError` (không lùi quá `start_fen`) |
@@ -330,7 +330,7 @@ def search(game, depth):
         return ...                      # hàm đánh giá của m
     for move in game.state.legal_moves:
         game.step(move)
-        ... = search(game, depth - 1)
+        value = search(game, depth - 1)   # m tự gộp value (minimax / negamax)
         game.undo()
 ```
 

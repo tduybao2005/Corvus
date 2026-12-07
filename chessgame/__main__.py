@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from .agents import Agent, load_agent
+from .agents import Agent, AgentSpecError, load_agent
 from .records import load_record
 from .runner import RunSummary, run_episodes
 
@@ -41,7 +41,7 @@ def _parser() -> argparse.ArgumentParser:
         cmd.add_argument("--white", required=True, help=AGENT_HELP)
         cmd.add_argument("--black", required=True, help=AGENT_HELP)
         cmd.add_argument("--episodes", type=_int_at_least(0), default=episodes)
-        cmd.add_argument("--max-plies", type=_int_at_least(1), default=400, help="cut a game off after this many moves")
+        cmd.add_argument("--max-plies", type=_int_at_least(1), default=400, help="cut a game off after this many half-moves (plies); 400 = 200 full moves")
         cmd.add_argument("--save-dir", help="save each finished game as JSON under DIR/run_<timestamp>/")
     play.add_argument("--delay", type=_int_at_least(0), default=300, help="ms to wait after each move")
     run.add_argument("--alternate-colors", action="store_true", help="swap white/black every other game")
@@ -53,7 +53,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def _load_agents(specs) -> dict[str, Agent]:
     """One agent per distinct spec: the same spec on both sides is one shared object (self-play)."""
-    return {spec: _checked(load_agent, spec) for spec in dict.fromkeys(specs)}
+    try:
+        return {spec: load_agent(spec) for spec in dict.fromkeys(specs)}
+    except AgentSpecError as e:          # errors from the agent's own __init__ keep their traceback
+        raise _UsageError(str(e)) from None
 
 
 def _print_summary(s: RunSummary) -> None:

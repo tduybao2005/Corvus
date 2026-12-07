@@ -79,3 +79,9 @@ def test_reset():
 def test_invalid_args():
     with pytest.raises(ValueError): ChessGame(fen="not a fen")
     with pytest.raises(ValueError): ChessGame(max_plies=0)
+
+@pytest.mark.parametrize("bad", ["e1h1", "e1a1", "E1G1"])
+def test_only_listed_legal_moves_are_accepted(bad):
+    g = ChessGame(fen="r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
+    with pytest.raises(IllegalMoveError): g.step(bad)
+    assert g.step("e1g1").state.last_move == "e1g1"
