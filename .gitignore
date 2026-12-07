@@ -3,3 +3,4 @@ __pycache__/
 games/
 .claude/
 .superpowers/
+build/
