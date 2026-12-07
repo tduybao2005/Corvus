@@ -100,3 +100,66 @@ class Drive:
         if joint in ("alpha", "beta"):
             return self.arm_pulley_teeth / self.arm_motor_teeth
         raise ValueError(f"unknown joint {joint!r}")
+
+
+# ---------------------------------------------------------------- materials / structure / mass
+
+@dataclass(frozen=True)
+class Material:
+    name: str
+    density_g_cm3: float
+    E_xy_mpa: float          # in-plane (printed flat) modulus
+    E_z_mpa: float           # across layers
+    sigma_xy_mpa: float
+    sigma_z_mpa: float
+    creep_sf: float
+    poisson: float = 0.35
+
+    @property
+    def allow_xy_mpa(self) -> float:
+        return self.sigma_xy_mpa / self.creep_sf
+
+    @property
+    def allow_z_mpa(self) -> float:
+        return self.sigma_z_mpa / self.creep_sf
+
+
+ASA = Material("ASA", 1.07, 1600.0, 1100.0, 30.0, 12.0, 4.0)
+PETG = Material("PETG", 1.27, 1400.0, 1100.0, 34.0, 20.0, 5.0)
+MATERIALS: dict[str, Material] = {m.name: m for m in (ASA, PETG)}
+
+
+@dataclass(frozen=True)
+class StructureParams:
+    wall_mm: float = 2.25                # 5 perimeters x 0.45
+    fill: float = 0.75                   # printed mass / solid mass
+    ua_depth_mm: float = 44.0            # upper arm box section (height in load direction)
+    ua_width_mm: float = 32.0
+    fa_depth_mm: float = 40.0
+    fa_width_mm: float = 28.0
+    belt_EA_per_mm: float = 2500.0       # N per mm of belt width
+    belt_width_mm: float = 10.0
+    motor_hold_nm: float = 0.8
+    usable_fraction: float = 0.5
+    belt_eff: float = 0.9
+    dyn_torque: float = 1.5
+    dyn_stress: float = 2.0
+    base_tilt_k_nm_rad: float = 20000.0
+    max_sag_mm: float = 2.0
+    min_freq_hz: float = 10.0
+    max_tilt_deg: float = 0.05
+
+    @property
+    def motor_limit_nm(self) -> float:
+        return self.motor_hold_nm * self.usable_fraction
+
+
+@dataclass(frozen=True)
+class MassModel:
+    ua_printed_cm3: float = 180.0
+    ua_hardware_kg: float = 0.05
+    fa_printed_cm3: float = 170.0
+    fa_hardware_kg: float = 0.03
+    tool_printed_cm3: float = 60.0
+    tool_hardware_kg: float = 0.0334     # MG90S 13.4 g + guide rods/screws
+    rods_kg: float = 0.06
