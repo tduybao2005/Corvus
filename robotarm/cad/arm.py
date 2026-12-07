@@ -17,12 +17,12 @@ from ..layout import (ENDSTOP_FLAG_HALF_MM, ENDSTOP_FLAG_R_MM, arm_planes, drive
 from ..params import ArmGeometry, Drive, StructureParams, gt2_pd
 from ..specs import B608
 from .common import (BELT_CLAMP_MM, CLEAR, GT2_GROOVE_R_MM, GT2_OD_REDUCTION_MM, INSERT, belt_clamp_locations,
-                     belt_lock_cut, box_tube, circle_pts, gt2_ring, hull2d, yz_hole, yz_plate)
+                     belt_lock_cut, box_tube, circle_pts, drop_slivers, gt2_ring, hull2d, yz_hole, yz_plate)
 
 __all__ = ["upper_arm", "shoulder_pulley", "forearm", "elbow_lever", "elbow_pulley", "elbow_crank", "belt_clamp",
            "pulley_clamp_locations", "HUB_R_MM", "PULLEY_SCREW_PCD_MM", "LEVER_SCREW_PCD_MM"]
 
-HUB_R_MM = 22.0                   # link hubs (= half the upper-arm depth)
+HUB_R_MM = StructureParams().ua_depth_mm / 2   # link hubs (= half the upper-arm depth)
 RELIEF_D_MM = 14.0                # between 608 seats: clears the inner race, shoulders the outer race
 PULLEY_BORE_D_MM = 14.0
 PULLEY_WINDOWS = 6
@@ -35,6 +35,8 @@ LEVER_SCREWS = 3                  # M3, lever -> forearm hub
 LEVER_SCREW_PCD_MM = 33.0
 LEVER_SCREW_START_DEG = 90.0
 SCREW = "M3"
+LEVER_BOSS_WALL_MM = 2.0          # lever boss across the rod_elbow plane: wall outside the M3 clearance holes
+LEVER_BOSS_R_MM = LEVER_SCREW_PCD_MM / 2 + CLEAR[SCREW] / 2 + LEVER_BOSS_WALL_MM   # slim: crank rod passes
 INSERT_DEPTH_MM = 6.0
 CBORE_D_MM = 6.0
 CBORE_DEPTH_MM = 3.0
@@ -136,7 +138,7 @@ def elbow_lever(geo: ArmGeometry = ArmGeometry()):
     p = arm_planes()
     xf = p["forearm"][1]
     xc0, xc1 = p["crank"]
-    out = _x_cyl(xf, xc0, HUB_R_MM) + _crank_plate(xc0, xc1, geo)
+    out = _x_cyl(xf, xc0, LEVER_BOSS_R_MM) + _crank_plate(xc0, xc1, geo)
     out -= _x_cyl(xf - 1, xc1 + 1, RELIEF_D_MM / 2) + _seat(xc1 - B608.B, xc1 + 1)
     out -= _clear_holes(xf, xc1, _screw_yz(LEVER_SCREWS, LEVER_SCREW_PCD_MM, LEVER_SCREW_START_DEG), xc1)
     return out
@@ -183,20 +185,20 @@ def _pulley(joint: str, drive: Drive):
     out -= belt_lock_cut(Plane.YZ.offset(x0), r_od, clamp, w)
     outer = x0 if joint == "alpha" else x1
     out -= _clear_holes(x0, x1, _screw_yz(PULLEY_SCREWS, PULLEY_SCREW_PCD_MM, PULLEY_SCREW_START_DEG), outer)
-    return out
+    return drop_slivers(out)
 
 
 def shoulder_pulley(drive: Drive = Drive()):
-    """Upper-arm group: 200T full ring bolted to the upper-arm hub; belt lock + endstop flag opposite the motor
+    """Upper-arm group: driven full ring bolted to the upper-arm hub; belt lock + endstop flag opposite the motor
     at mid travel."""
     return _pulley("alpha", drive)
 
 
 def elbow_pulley(drive: Drive = Drive()):
-    """Elbow-drive group: 200T full ring bolted to the crank; carries the outer S 608 of the elbow drive."""
+    """Elbow-drive group: driven full ring bolted to the crank; carries the outer S 608 of the elbow drive."""
     x0, x1 = arm_planes()["elbow_pulley"]
     out = _pulley("beta", drive)
-    return out - _seat(x1 - B608.B, x1 + 1)
+    return drop_slivers(out - _seat(x1 - B608.B, x1 + 1))
 
 
 def pulley_clamp_locations(joint: str, drive: Drive = Drive()) -> list[Location]:

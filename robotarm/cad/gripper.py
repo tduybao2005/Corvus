@@ -21,7 +21,8 @@ from .linkage_parts import WRIST_BRIDGE_Y_MM, WRIST_BRIDGE_Z_MM, WRIST_MOUNT_XY
 from .vendor import servo_solid
 
 __all__ = ["TCP_LOCAL", "PINION_XY", "spur_gear", "rack", "gripper_rack", "pinion", "jaw", "gripper_housing",
-           "finger_pad", "gripper_parts", "servo_travel_deg"]
+           "finger_pad", "gripper_parts", "servo_travel_deg", "servo_location", "guide_rod_length_mm",
+           "guide_rod_locations"]
 
 PRESSURE_DEG = 20.0
 ADDENDUM = 1.0                    # x module
@@ -305,14 +306,12 @@ def gripper_parts(gp: GripperParams = GripperParams(), geo: ArmGeometry = ArmGeo
     """Every gripper part placed in the wrist frame at the given jaw opening (mm between the pad faces)."""
     if not 0.0 <= opening_mm <= gp.open_max_mm:
         raise ValueError(f"opening {opening_mm} outside 0..{gp.open_max_mm} mm")
-    v = _levels(gp, geo, servo)
     tcp = _tcp(geo)
     o = opening_mm
     rk = gripper_rack(gp)
     pad = finger_pad(gp)
-    rod_len = 2 * v["wall_x1"]
-    rods = [Pos(0, y, v["rod_z"]) * Rot(0, 90, 0) * Cylinder(gp.rod_d_mm / 2, rod_len)
-            for y in (v["rod_y0"], v["rod_y1"])]
+    rod = Rot(0, 90, 0) * Cylinder(gp.rod_d_mm / 2, guide_rod_length_mm(gp))
+    rods = [loc * rod for loc in guide_rod_locations(gp, geo, servo)]
     return {
         "gripper_housing": gripper_housing(gp, geo, servo),
         "pinion": _pinion_location(gp, geo, o, servo) * pinion(gp),
@@ -321,7 +320,26 @@ def gripper_parts(gp: GripperParams = GripperParams(), geo: ArmGeometry = ArmGeo
         "gripper_rack": Compound([_rack_location(s, gp, geo, o, servo) * rk for s in ("right", "left")]),
         "finger_pad": Compound([Pos(o / 2, tcp[1], tcp[2]) * pad,
                                 Pos(-o / 2, tcp[1], tcp[2]) * pad.mirror(Plane.YZ)]),
-        "MG90S": Pos(PINION_XY[0] - servo.shaft_offset_mm, PINION_XY[1], v["servo_z"]) * Rot(180, 0, 0)
-        * servo_solid(servo),
+        "MG90S": servo_location(gp, geo, servo) * servo_solid(servo),
         "guide_rods": Compound(rods),
     }
+
+
+def servo_location(gp: GripperParams = GripperParams(), geo: ArmGeometry = ArmGeometry(),
+                   servo: ServoSpec = ServoSpec()) -> Location:
+    """Placement of vendor.servo_solid in the wrist frame: upside down, spline on the pinion axis."""
+    v = _levels(gp, geo, servo)
+    return Pos(PINION_XY[0] - servo.shaft_offset_mm, PINION_XY[1], v["servo_z"]) * Rot(180, 0, 0)
+
+
+def guide_rod_length_mm(gp: GripperParams = GripperParams(), geo: ArmGeometry = ArmGeometry(),
+                        servo: ServoSpec = ServoSpec()) -> float:
+    """D4 steel rod, end wall to end wall."""
+    return 2 * _levels(gp, geo, servo)["wall_x1"]
+
+
+def guide_rod_locations(gp: GripperParams = GripperParams(), geo: ArmGeometry = ArmGeometry(),
+                        servo: ServoSpec = ServoSpec()) -> list[Location]:
+    """Centre of each guide rod (axis along X) in the wrist frame."""
+    v = _levels(gp, geo, servo)
+    return [Pos(0, y, v["rod_z"]) for y in (v["rod_y0"], v["rod_y1"])]

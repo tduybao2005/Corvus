@@ -29,8 +29,9 @@ PLANE_GAP_MM = 1.0              # running clearance between neighbouring arm pla
 ROD_PLANE_T_MM = 7.0            # rod end / fixed plate thickness (625 width 5 + 2)
 ARM_MOTOR_PHI_DEG = 30.0        # arm motors sit behind and this far below the shoulder axis
 HOME_OVERTRAVEL_DEG = 2.0       # endstops trigger this far beyond the lower joint limit
-ARM_ENDSTOP_R_MM = 77.0         # arm endstop switch centre radius from S (body clears the 200T rim)
-ENDSTOP_FLAG_R_MM = 82.0        # outer radius of the flag on each 200T pulley (clears the tower gussets)
+ARM_RIM_R_MM = (gt2_pd(Drive().arm_pulley_teeth) - 0.508) / 2   # tooth OD radius of the driven arm pulleys
+ARM_ENDSTOP_R_MM = ARM_RIM_R_MM + 13.6   # arm endstop switch centre radius from S (body clears the driven rim)
+ENDSTOP_FLAG_R_MM = ARM_RIM_R_MM + 18.6  # outer radius of the flag on each driven pulley
 ENDSTOP_FLAG_HALF_MM = 1.5      # flag half-thickness (tangential)
 
 
@@ -59,7 +60,7 @@ class BaseParams:
 
 @dataclass(frozen=True)
 class TurretParams:
-    tower_gap_mm: float = 130.0    # between the inner faces of the two towers
+    tower_gap_mm: float = 138.0    # between the inner faces of the two towers (fits the 48x36 / 44x32 links)
     tower_wall_mm: float = 4.0
     shaft_d_mm: float = 8.0
     shaft_clear_mm: float = 0.1

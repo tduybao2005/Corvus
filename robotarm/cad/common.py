@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from build123d import (Align, Box, Circle, GeomType, Location, Plane, PolarLocations, Polygon, Pos, Rectangle, Rot,
+from build123d import (Align, Box, Circle, Compound, GeomType, Location, Plane, PolarLocations, Polygon, Pos, Rectangle, Rot,
                        SlotCenterToCenter, extrude)
 
 from ..params import gt2_pd
@@ -100,6 +100,15 @@ def hole_centers(part, diameter: float, tol: float = 0.05) -> list[tuple[float, 
     pts = sorted({(round(c[0], 4), round(c[1], 4)) for c, d in cyl_faces(part, diameter, tol)
                   if abs(abs(d[2]) - 1.0) < 1e-6})
     return [(float(x), float(y)) for x, y in pts]
+
+
+SLIVER_MM3 = 1.0                # boolean fragments below this volume are numerical slivers, not features
+
+
+def drop_slivers(shape, max_mm3: float = SLIVER_MM3):
+    """Remove solids smaller than max_mm3 (e.g. a tooth tip cut off between a slot wall and a GT2 groove)."""
+    keep = [s for s in shape.solids() if s.volume >= max_mm3]
+    return keep[0] if len(keep) == 1 else Compound(keep)
 
 
 def box_tube(length: float, depth: float, width: float, wall: float):

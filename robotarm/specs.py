@@ -38,11 +38,12 @@ class Bearing:
     d: float
     D: float
     B: float
+    mass_kg: float = 0.0        # catalogue mass
 
 
-B608 = Bearing("608ZZ", 8.0, 22.0, 7.0)
-B625 = Bearing("625ZZ", 5.0, 16.0, 5.0)
-B6010 = Bearing("6010-2RS", 50.0, 80.0, 16.0)
+B608 = Bearing("608ZZ", 8.0, 22.0, 7.0, 0.012)
+B625 = Bearing("625ZZ", 5.0, 16.0, 5.0, 0.005)
+B6010 = Bearing("6010-2RS", 50.0, 80.0, 16.0, 0.24)
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class SwitchSpec:
     lever_len_mm: float = 16.0      # lever ends flush with the body end on the +x side
     lever_t_mm: float = 0.6
     lever_offset_mm: float = 1.0    # body side face -> lever centre plane
+    mass_kg: float = 0.002
 
 
 @dataclass(frozen=True)

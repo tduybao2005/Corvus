@@ -22,7 +22,7 @@ class Unreachable(ValueError):
     """Target outside reach or joint limits; message starts with the failing quantity."""
 
 
-PARK_TCP = (0.0, 150.0, 260.0)
+PARK_TCP = (0.0, 180.0, 260.0)   # in front of the board (near edge 190); alpha 119.4 keeps 5 deg margin
 
 
 def gamma(j: Joints) -> float:

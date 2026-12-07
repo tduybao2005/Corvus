@@ -77,9 +77,11 @@ class ArmGeometry:
 @dataclass(frozen=True)
 class JointLimits:
     yaw: tuple[float, float] = (-100.0, 100.0)
-    alpha: tuple[float, float] = (-10.0, 140.0)
-    beta: tuple[float, float] = (-125.0, 40.0)
-    gamma: tuple[float, float] = (25.0, 160.0)
+    # alpha/beta: inside the level-rod clearance bands (CAD: alpha -1.6..131.6, beta -109.2..24.1) with the homing
+    # overtravel below the lower limit; their midpoints keep u1/u2 = midpoint + 90. gamma >= 27: crank-rod band.
+    alpha: tuple[float, float] = (3.0, 127.0)
+    beta: tuple[float, float] = (-105.0, 20.0)
+    gamma: tuple[float, float] = (27.0, 160.0)
 
 
 @dataclass(frozen=True)
@@ -87,7 +89,7 @@ class Drive:
     base_motor_teeth: int = 30
     ring_teeth: int = 240
     arm_motor_teeth: int = 20
-    arm_pulley_teeth: int = 200
+    arm_pulley_teeth: int = 230          # spec rule step 2 (shoulder motor torque with CAD masses)
     cd_base_mm: float = 90.0
     cd_arm_mm: float = 120.0
     motor_slot_mm: float = 6.0
@@ -152,10 +154,10 @@ MATERIALS: dict[str, Material] = {m.name: m for m in (ASA, PETG)}
 class StructureParams:
     wall_mm: float = 2.25                # 5 perimeters x 0.45
     fill: float = 0.75                   # printed mass / solid mass
-    ua_depth_mm: float = 44.0            # upper arm box section (height in load direction)
-    ua_width_mm: float = 32.0
-    fa_depth_mm: float = 40.0
-    fa_width_mm: float = 28.0
+    ua_depth_mm: float = 48.0            # upper arm box section (height in load direction); spec rule +4 (CAD masses)
+    ua_width_mm: float = 36.0
+    fa_depth_mm: float = 44.0
+    fa_width_mm: float = 32.0
     belt_EA_per_mm: float = 2500.0       # N per mm of belt width
     belt_width_mm: float = 10.0
     motor_hold_nm: float = 0.8

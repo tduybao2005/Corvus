@@ -54,7 +54,11 @@ def test_level_pins():
     assert _yz_centers(w, 6.4) == [approx(_polar(GEO.u2_deg, GEO.level_arm), abs=0.01)]
 
 
-@pytest.mark.parametrize("make,depth,width", [(upper_arm, 44.0, 32.0), (forearm, 40.0, 28.0)])
+_SP = StructureParams()
+
+
+@pytest.mark.parametrize("make,depth,width", [(upper_arm, _SP.ua_depth_mm, _SP.ua_width_mm),
+                                              (forearm, _SP.fa_depth_mm, _SP.fa_width_mm)])
 def test_sections_match_structure(make, depth, width):
     t = StructureParams().wall_mm
     sl = make() & Pos(0, GEO.L2 / 2, 0) * Box(200, 1.0, 200)

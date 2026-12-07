@@ -1,8 +1,8 @@
 import pytest
-from build123d import Box, Cylinder
+from build123d import Box, Compound, Cylinder, Pos
 from pytest import approx
 
-from robotarm.cad.common import box_tube, cyl_faces, fits_bed, gt2_ring, hole_centers
+from robotarm.cad.common import box_tube, cyl_faces, drop_slivers, fits_bed, gt2_ring, hole_centers
 from robotarm.cad.coupons import COUPONS, bearing_seat_coupon, motor_plate_coupon
 from robotarm.cad.vendor import (as5600_solid, bearing_solid, gt2_pulley_solid, motor_solid, servo_solid,
                                  switch_solid)
@@ -95,3 +95,9 @@ def test_belt_coupon_is_pulley_lock_sector():
         assert (blk & c).volume < 1.0
         p = blk.center()
         assert bb.min.X < p.X < bb.max.X and bb.min.Y < p.Y < bb.max.Y
+
+
+def test_drop_slivers_removes_only_tiny_fragments():
+    big, tiny, other = Box(10, 10, 10), Pos(20, 0, 0) * Box(0.1, 0.1, 0.1), Pos(40, 0, 0) * Box(5, 5, 5)
+    assert len(drop_slivers(Compound([big, tiny])).solids()) == 1
+    assert len(drop_slivers(Compound([big, tiny, other])).solids()) == 2     # a real second body is kept

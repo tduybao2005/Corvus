@@ -1,0 +1,54 @@
+item,qty,spec,note
+base_housing,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm base
+bearing_clamp_ring,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm base
+base_motor_shelf,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm base
+yaw_endstop_mount,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm base
+turret_deck,1,"in ASA, xoay (180.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm turret
+hub_preload_plate,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm turret
+shoulder_tower_left,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm turret
+shoulder_tower_right,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm turret
+level_bracket,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm turret
+arm_endstop_mount,2,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)",nhóm turret
+upper_arm,1,"in ASA, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm upper_arm
+shoulder_pulley,1,"in ASA, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm upper_arm
+forearm,1,"in ASA, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm forearm
+elbow_lever,1,"in ASA, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm forearm
+elbow_pulley,1,"in ASA, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm elbow_drive
+elbow_crank,1,"in ASA, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm elbow_drive
+belt_clamp,6,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm turret
+rod_end,6,"in PETG, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm rod_elbow
+elbow_triangle,1,"in ASA, xoay (0.0, -90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm elbow_triangle
+wrist_plate,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+rod_jig,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","đồ gá dán ống thanh nối, không lắp lên tay"
+gripper_housing,1,"in ASA, xoay (180.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+pinion,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+jaw_left,1,"in ASA, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+jaw_right,1,"in ASA, xoay (0.0, -90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+gripper_rack,2,"in ASA, xoay (180.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+finger_pad,2,"in TPU, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+stepper_motor,3,"Vexta CO81H-9212P, 0.9°/bước, mặt bích 56.4 mm","đế, vai (tháp trái), khuỷu (tháp phải); 1115.0 g/cái"
+bearing_608,13,608ZZ 8×22×7,12.0 g/cái
+bearing_625,6,625ZZ 5×16×5,trong đầu thanh nối; 5.0 g/cái
+bearing_6010,2,6010-2RS 50×80×16,ổ mâm xoay; 240.0 g/cái
+shaft_shoulder,1,"Thép Ø8 h6, dài 162 mm",trục khớp; 63.9 g/cái
+shaft_elbow,1,"Thép Ø8 h6, dài 105 mm",trục khớp; 41.4 g/cái
+shaft_wrist,1,"Thép Ø8 h6, dài 57 mm",trục khớp; 22.5 g/cái
+rod_tube,3,"Ống nhôm 8×1, cắt 292 mm",dán vào 2 đầu thanh bằng rod_jig; 17.3 g/cái
+pulley_20T,2,"Puly GT2 20T lỗ 6.35, bản 10 mm",4.4 g/cái
+pulley_30T,1,"Puly GT2 30T lỗ 6.35, bản 10 mm",11.2 g/cái
+servo,1,"MG90S, bánh răng kim loại",cắt ngắn càng servo ≤ 15 mm; 13.4 g/cái
+endstop_switch,3,Công tắc hành trình KW11-3Z,2.0 g/cái
+guide_rod,2,"Thép Ø4, dài 86 mm",ray trượt hàm kẹp; 8.5 g/cái
+bulong M6,8,M6×30 lục giác chìm,bắt mặt bích đế xuống ván ép
+tán cấy M6 cho gỗ,8,"M6, loại vặn vào ván ép 18 mm",trong ván ép
+vít M4,27,"M4 lục giác chìm, dài 12–30 mm theo bề dày","vòng kẹp 6, tấm ép hub 4, chân tháp/giá 12, kệ motor đế 4, vít căng đai 1"
+tán cấy nhiệt M4,17,"M4 heat-set, Ø5.6","mâm xoay, nắp đế, kệ motor"
+vít M5,18,M5 lục giác chìm,4 vít mỗi motor + 6 chốt thanh nối
+tán cấy nhiệt M5,6,"M5 heat-set, Ø6.4","chốt C, R, P1, Q1, Q2, W2"
+vít M3,21,"M3 lục giác chìm, dài 8–20 mm","bắt puly 200T, cần khuỷu, gripper, giá công tắc hành trình"
+tán cấy nhiệt M3,17,"M3 heat-set, Ø4.2","hub khâu trên, tay quay, khâu dưới, cầu cổ tay, nắp đế"
+vít trí M3,2,M3×4 set screw,khóa trục vai ở 2 tháp
+vít M2,13,M2 tự ren / M2 + đai ốc,"servo 2, thanh răng 4, bánh răng 1, công tắc 6"
+đai ốc M2,6,M2,giá công tắc hành trình
+đai GT2 đế,1,"GT2 bản 10 mm, dài ≥ 560 mm","đai hở, kẹp 2 đầu trên vành 240T"
+đai GT2 vai/khuỷu,2,"GT2 bản 10 mm, dài ≥ 587 mm","đai hở, kẹp 2 đầu trên puly 200T"

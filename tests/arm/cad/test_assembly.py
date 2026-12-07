@@ -1,0 +1,189 @@
+"""Task 7: part registry, CAD-vs-kinematics TCP, interference, CAD masses, BOM, turret sweep."""
+import pytest
+from pytest import approx
+
+from build123d import GeomType, Pos
+
+from robotarm.board import graveyard_slots, square_xy
+from robotarm.kinematics import Joints, fk, gamma, ik, park
+from robotarm.layout import HOME_OVERTRAVEL_DEG
+from robotarm.linkage import GROUPS, group_transforms
+from robotarm.params import ASA, PETG, BoardParams, JointLimits
+from robotarm.structure import analyze_all
+from robotarm.cad.assembly import (ALLOWED_CONTACT, PRINTED_PARTS, VENDOR_PARTS, bom_rows, build_assembly,
+                                   instances, interferences, mass_model_from_cad, print_pose, tcp_from_cad,
+                                   to_location, turret_sweep_radius)
+from robotarm.cad.common import fits_bed
+
+
+def POSES6():
+    return [park(), Joints(0, 90, 0), ik(*square_xy("e4"), 140), ik(*square_xy("h8"), 30),
+            ik(*square_xy("a8", BoardParams(robot_side="b")), 30), ik(-283, 215, 30)]
+
+
+def _grave(name: str, board: BoardParams = BoardParams()) -> tuple[float, float]:
+    return next((x, y) for n, x, y in graveyard_slots(board) if n == name)
+
+
+def POSES12():
+    b50, bb = BoardParams(square_mm=50.0), BoardParams(robot_side="b")
+    return POSES6() + [ik(*_grave("G29"), 140), ik(*square_xy("d1", b50), 30), ik(*square_xy("a1"), 220),
+                       ik(*square_xy("h1", bb), 30), ik(*square_xy("e8"), 30), ik(*_grave("G14"), 140)]
+
+
+EXPECTED_PRINTED = {
+    "base_housing": 1, "bearing_clamp_ring": 1, "base_motor_shelf": 1, "yaw_endstop_mount": 1, "turret_deck": 1,
+    "hub_preload_plate": 1, "shoulder_tower_left": 1, "shoulder_tower_right": 1, "level_bracket": 1,
+    "arm_endstop_mount": 2, "upper_arm": 1, "shoulder_pulley": 1, "forearm": 1, "elbow_lever": 1, "elbow_pulley": 1,
+    "elbow_crank": 1, "belt_clamp": 6, "rod_end": 6, "elbow_triangle": 1, "wrist_plate": 1, "rod_jig": 1,
+    "gripper_housing": 1, "pinion": 1, "jaw_left": 1, "jaw_right": 1, "gripper_rack": 2, "finger_pad": 2,
+}
+EXPECTED_VENDOR = {
+    "stepper_motor": 3, "bearing_608": 13, "bearing_625": 6, "bearing_6010": 2, "shaft_shoulder": 1,
+    "shaft_elbow": 1, "shaft_wrist": 1, "rod_tube": 3, "pulley_20T": 2, "pulley_30T": 1, "servo": 1,
+    "endstop_switch": 3, "guide_rod": 2,
+}
+
+
+def test_printed_registry():
+    assert {p.name: p.qty for p in PRINTED_PARTS} == EXPECTED_PRINTED
+    assert len({p.name for p in PRINTED_PARTS}) == len(PRINTED_PARTS)
+    assert all(p.load_dir in ("xy", "z") for p in PRINTED_PARTS)
+    assert all(p.group in GROUPS for p in PRINTED_PARTS if p.name != "rod_jig")
+    assert {p.name for p in PRINTED_PARTS if p.material == "TPU"} == {"finger_pad"}
+
+
+def test_vendor_registry():
+    assert {v.name: v.qty for v in VENDOR_PARTS} == EXPECTED_VENDOR
+    assert all(v.spec for v in VENDOR_PARTS)
+
+
+def test_instances_match_registry():
+    inst = instances()
+    labels = [i.label for i in inst]
+    assert len(labels) == len(set(labels))
+    assert all(i.group in GROUPS for i in inst)
+    for p in PRINTED_PARTS:      # the rod jig is a tool, not part of the arm
+        assert sum(i.part == p.name for i in inst) == (0 if p.name == "rod_jig" else p.qty), p.name
+    for v in VENDOR_PARTS:
+        assert sum(i.part == v.name for i in inst) == v.qty, v.name
+
+
+def test_allowed_contacts_name_real_parts():
+    names = {p.name for p in PRINTED_PARTS} | {v.name for v in VENDOR_PARTS}
+    assert all(len(pair) == 2 and pair <= names for pair in ALLOWED_CONTACT)
+
+
+def test_to_location_places_tcp():
+    for j in POSES6():
+        p = to_location(group_transforms(j)["wrist"]) * Pos(0, 40, -140)
+        assert tuple(p.position) == approx(fk(j), abs=1e-6)
+
+
+def test_cad_tcp_matches_fk():
+    for j in POSES6():
+        assert tcp_from_cad(j) == approx(fk(j), abs=0.5)
+
+
+def test_assembly_labels():
+    a = build_assembly(park())
+    assert [c.label for c in a.children] == [i.label for i in instances()]
+    assert [c.label for c in build_assembly(park(), include_vendor=False).children] == \
+        [i.label for i in instances() if i.kind == "printed"]
+
+
+@pytest.mark.slow
+def test_no_interference():
+    for j in POSES12():
+        assert interferences(j) == [], j
+
+
+def _joint_box_poses(limits: JointLimits = JointLimits()) -> list[Joints]:
+    """Grid over alpha/beta from lower limit - homing overtravel to upper limit, plus poses on both gamma limits;
+    only poses whose gamma is inside its limits."""
+    (alo, ahi), (blo, bhi), (glo, ghi) = limits.alpha, limits.beta, limits.gamma
+    ot = HOME_OVERTRAVEL_DEG
+    poses = [Joints(0, a, b) for a in (alo - ot, alo, 20.0, 40.0, 60.0, 80.0, 100.0, ahi)
+             for b in (blo - ot, blo, -85.0, -65.0, -45.0, -25.0, -5.0, bhi)]
+    poses += [Joints(0, a, a - 180.0 + g) for a in (alo, 30.0, 60.0, 90.0, ahi) for g in (glo, ghi)]
+    return [j for j in poses if glo - 1e-9 <= gamma(j) <= ghi + 1e-9 and blo - ot - 1e-9 <= j.beta <= bhi + 1e-9]
+
+
+@pytest.mark.slow
+def test_joint_box_clear():
+    """Links, cranks and level rods never touch anywhere in the joint box (homing overtravel included); the arm also
+    stays clear of the turret and base whenever the TCP is at or above grasp height (lower poses are a planner
+    keep-out: the board and table are below them anyway)."""
+    env = {i.label for i in instances() if i.group in ("base", "turret")}
+    z_min = BoardParams().z_grasp_mm
+    poses = _joint_box_poses()
+    assert len(poses) >= 30
+    for j in poses:
+        hits = interferences(j)
+        if fk(j)[2] < z_min:
+            hits = [h for h in hits if h[0] not in env and h[1] not in env]
+        assert hits == [], (j, hits)
+
+
+@pytest.mark.slow
+def test_interference_detects_folded_arm():
+    """Forearm folded back so the gripper hangs into the turret: the check must report it."""
+    gripper = {"gripper_housing", "jaw_left", "jaw_right", "finger_pad", "gripper_rack", "pinion", "servo"}
+    hits = interferences(Joints(0, 90, -95))
+    assert any(a.split(".")[0] in gripper or b.split(".")[0] in gripper for a, b, _ in hits), hits
+
+
+@pytest.mark.parametrize("mat", [ASA, PETG])
+@pytest.mark.parametrize("S", [50.0, 57.0])
+def test_budgets_with_cad_masses(mat, S):
+    assert analyze_all(mat, BoardParams(square_mm=S), mm=mass_model_from_cad()).failures() == []
+
+
+def test_cad_masses_include_hardware():
+    m = mass_model_from_cad()
+    assert m.fa_hardware_kg >= 7 * 0.012           # 608s: forearm 4 + upper-arm E 2 + triangle 1
+    assert m.tool_hardware_kg >= 0.0134             # MG90S
+    assert m.rods_kg > 3 * 0.015                    # 3 aluminium tubes 8 x 1 x 292
+    assert min(m.ua_printed_cm3, m.fa_printed_cm3, m.tool_printed_cm3) > 0
+
+
+def test_cad_mass_attribution_by_centroid():
+    """Parts centred on S carry no gravity moment about S (and sit on the yaw axis): left out. Parts centred on E
+    load the shoulder at E like the forearm does: counted with the forearm."""
+    m = mass_model_from_cad()
+    v = {p.name: p.build().volume / 1000.0 for p in PRINTED_PARTS
+         if p.name in ("upper_arm", "shoulder_pulley", "forearm", "elbow_lever", "elbow_triangle")}
+    assert m.ua_printed_cm3 < v["upper_arm"] + 1.0                     # shoulder pulley not in ua
+    assert m.fa_printed_cm3 >= v["forearm"] + v["elbow_lever"] + v["elbow_triangle"] - 0.01
+    assert m.ua_hardware_kg < 0.012                                     # its four 608s sit on S or E
+
+
+def test_bom_contains():
+    rows = bom_rows()
+    assert all(set(r) == {"item", "qty", "spec", "note"} for r in rows)
+    text = " ".join(r["item"] + " " + r["spec"] for r in rows)
+    for k in ("CO81H-9212P", "MG90S", "6010-2RS", "608ZZ", "625ZZ", "GT2", "20T", "30T", "KW11-3Z", "M6"):
+        assert k in text
+    printed = {r["item"]: r["qty"] for r in rows if r["item"] in EXPECTED_PRINTED}
+    assert printed == {k: str(v) for k, v in EXPECTED_PRINTED.items()}
+
+
+def test_turret_sweep_within_rear_clear():
+    r = turret_sweep_radius()
+    assert r > 145.0                         # the arm motors stick out past the towers
+    assert r + 20 <= BoardParams().rear_clear_mm
+
+
+def test_print_pose_rests_on_a_face():
+    for p in PRINTED_PARTS:
+        s = print_pose(p)
+        bb = s.bounding_box()
+        assert bb.min.Z == approx(0.0, abs=1e-6), p.name
+        bottom = sum(f.area for f in s.faces() if f.geom_type == GeomType.PLANE
+                     and f.normal_at().Z < -1 + 1e-6 and abs(f.center().Z) < 1e-6)
+        assert bottom >= 0.2 * bb.size.X * bb.size.Y, p.name
+
+
+@pytest.mark.slow
+def test_print_pose_fits_bed():
+    assert [p.name for p in PRINTED_PARTS if not fits_bed(print_pose(p))] == []
