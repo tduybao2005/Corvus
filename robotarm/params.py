@@ -102,6 +102,25 @@ class Drive:
         raise ValueError(f"unknown joint {joint!r}")
 
 
+@dataclass(frozen=True)
+class GripperParams:
+    module_mm: float = 1.0
+    pinion_teeth: int = 20
+    open_max_mm: float = 50.0
+    finger_len_mm: float = 85.0
+    finger_t_mm: float = 6.0             # along the grip axis
+    finger_w_mm: float = 16.0
+    pad_h_mm: float = 16.0
+    pad_v_deg: float = 120.0
+    preopen_margin_mm: float = 6.0       # opening before descent = widest piece body + margin
+    rod_d_mm: float = 4.0
+    servo_usable: float = 0.5            # fraction of the servo stall torque used for gripping
+    mu_pad: float = 0.3                  # TPU pad on a lacquered wooden piece
+    grip_sf: float = 3.0
+    housing_clear_mm: float = 10.0       # housing bottom above the king's crown while grasping
+    neighbor_margin_mm: float = 1.0
+
+
 # ---------------------------------------------------------------- materials / structure / mass
 
 @dataclass(frozen=True)
