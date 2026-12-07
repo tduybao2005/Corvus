@@ -73,6 +73,28 @@ class ChessGame:
         reward = 1.0 if s.termination == "checkmate" else 0.0
         return StepResult(s, reward, terminated, truncated)
 
+    def undo(self) -> str:
+        """Pop the last move (also reopens a finished game). Returns its UCI. IndexError if none."""
+        if not self._board.move_stack:
+            raise IndexError("no move to undo")
+        move = self._board.pop()
+        self._state = self._compute_state()
+        return move.uci()
+
+    def copy(self) -> ChessGame:
+        """Independent copy (same max_plies, start_fen and history), e.g. for tree search."""
+        new = ChessGame.__new__(ChessGame)
+        new.max_plies = self.max_plies
+        new._start_fen = self._start_fen
+        new._board = self._board.copy(stack=True)
+        new._state = self._state
+        return new
+
+    @property
+    def move_stack(self) -> list[str]:
+        """UCI moves played since start_fen (a new list each call)."""
+        return [m.uci() for m in self._board.move_stack]
+
     def _compute_state(self) -> GameState:
         b = self._board
         ply = len(b.move_stack)
