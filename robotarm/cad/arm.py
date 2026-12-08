@@ -157,7 +157,7 @@ def elbow_crank(geo: ArmGeometry = ArmGeometry()):
     return out
 
 
-# ---------------------------------------------------------------- 200T pulleys
+# ---------------------------------------------------------------- driven arm pulleys (Drive.arm_pulley_teeth)
 
 def _r_od(drive: Drive) -> float:
     return (gt2_pd(drive.arm_pulley_teeth) - GT2_OD_REDUCTION_MM) / 2
@@ -202,7 +202,7 @@ def elbow_pulley(drive: Drive = Drive()):
 
 
 def pulley_clamp_locations(joint: str, drive: Drive = Drive()) -> list[Location]:
-    """Seated belt-clamp blocks of a 200T pulley, in its group frame."""
+    """Seated belt-clamp blocks of a driven arm pulley, in its group frame."""
     x0, x1 = arm_planes()[_plane_of(joint)]
     return belt_clamp_locations(Plane.YZ.offset(x0), _r_od(drive), driven_clamp_local_deg(joint), x1 - x0)
 

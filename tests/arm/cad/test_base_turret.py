@@ -6,13 +6,14 @@ from pytest import approx
 from build123d import Box, Pos, Rot
 
 from robotarm.cad.base import (SHELF_BOLTS, BaseParams, base_housing, base_motor_placement, base_motor_shelf,
-                               bearing_clamp_ring, bearing_seat_z, yaw_endstop_mount, yaw_switch_location)
+                               bearing_clamp_ring, bearing_seat_z, shelf_holes, yaw_endstop_mount, yaw_switch_location)
 from robotarm.cad.common import (BELT_CLAMP_MM, BELT_LOCK_SLOT_T_MM, CLEAR, GT2_BELT_T_MM, INSERT, cyl_faces, fits_bed,
                                  hole_centers)
 from robotarm.cad.turret import (DECK_ACCESS_D_MM, LUG_BOTTOM_Z_MM, arm_endstop_mount, arm_motor_center, hub_preload_plate,
-                                 level_bracket, ring_clamp_locations, shoulder_tower, turret_deck)
+                                 level_bracket, ring_clamp_locations, shoulder_tower, tower_plate_holes, turret_deck)
 from robotarm.cad.vendor import motor_solid, switch_solid
-from robotarm.layout import HOME_OVERTRAVEL_DEG, P1_LOCAL, arm_planes, base_levels, ring_od
+from robotarm.layout import (HOME_OVERTRAVEL_DEG, P1_LOCAL, arm_motor_axes_yz, arm_planes, base_levels, motor_face_x,
+                             motor_slot_dir_yz, ring_od, tower_inner_x)
 from robotarm.params import Drive, JointLimits
 from robotarm.specs import MotorSpec, SwitchSpec, encoder_bridge_holes
 
@@ -150,14 +151,80 @@ def test_arm_motor_distance():
 
 
 def test_arm_motor_above_deck():
+    """Lowest flange corner and encoder-bridge screw head (motor at the slot end away from S) stay above the deck."""
     m, d = MotorSpec(), Drive()
+    f = m.flange_mm / 2
+    _, dz = motor_slot_dir_yz()
     for side in ("left", "right"):
-        _, y, z = arm_motor_center(side)
-        # furthest slot position moves the motor away from S
-        k = (d.cd_arm_mm + d.motor_slot_mm) / d.cd_arm_mm
-        z_out = 240.0 + (z - 240.0) * k
-        lowest = min(z_out - m.flange_mm / 2, z_out - (m.flange_mm / 2 + 8.0) - 4.0)
-        assert lowest >= base_levels().deck_top_z + 2.0
+        _, _, z = arm_motor_center(side)
+        (_, ex), (_, ey) = arm_motor_axes_yz(side)
+        cz = z + d.motor_slot_mm * dz
+        corners = [cz + a * f * ex + b * f * ey for a in (-1, 1) for b in (-1, 1)]
+        heads = [cz + hx * ex + hy * ey - 4.0 for hx, hy in encoder_bridge_holes(m)]
+        assert min(corners + heads) >= base_levels().deck_top_z + 2.0
+
+
+MIN_WEB_MM = 3.0     # thinnest printable wall between two holes of a motor plate
+
+
+def _seg_dist(a0, a1, b0, b1) -> float:
+    """Shortest distance between 2-D segments a0-a1 and b0-b1."""
+    def pt_seg(p, q0, q1):
+        vx, vy = q1[0] - q0[0], q1[1] - q0[1]
+        ll = vx * vx + vy * vy
+        t = 0.0 if ll == 0 else max(0.0, min(1.0, ((p[0] - q0[0]) * vx + (p[1] - q0[1]) * vy) / ll))
+        return math.hypot(p[0] - q0[0] - t * vx, p[1] - q0[1] - t * vy)
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    if cross(a0, a1, b0) * cross(a0, a1, b1) < 0 and cross(b0, b1, a0) * cross(b0, b1, a1) < 0:
+        return 0.0
+    return min(pt_seg(a0, b0, b1), pt_seg(a1, b0, b1), pt_seg(b0, a0, a1), pt_seg(b1, a0, a1))
+
+
+def _stadium(hole):
+    _, u, v, dia, sdir, half = hole
+    if sdir is None:
+        return (u, v), (u, v), dia / 2
+    return (u - half * sdir[0], v - half * sdir[1]), (u + half * sdir[0], v + half * sdir[1]), dia / 2
+
+
+def _min_web(holes):
+    best = (math.inf, None)
+    for i, a in enumerate(holes):
+        for b in holes[i + 1:]:
+            (a0, a1, ra), (b0, b1, rb) = _stadium(a), _stadium(b)
+            best = min(best, (_seg_dist(a0, a1, b0, b1) - ra - rb, (a[0], b[0])), key=lambda t: t[0])
+    return best
+
+
+def test_seg_dist():
+    assert _seg_dist((0, 0), (1, 0), (0, 2), (1, 2)) == approx(2.0)
+    assert _seg_dist((0, 0), (1, 0), (3, 4), (3, 9)) == approx(math.hypot(2, 4))
+    assert _seg_dist((0, -1), (0, 1), (-1, 0), (1, 0)) == 0.0
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_tower_plate_webs(side):
+    """Every pair of holes through a tower web (slots at both ends of travel) leaves a printable wall."""
+    web, pair = _min_web(tower_plate_holes(side))
+    assert web >= MIN_WEB_MM, (web, pair)
+
+
+def test_shelf_webs():
+    web, pair = _min_web(shelf_holes())
+    assert web >= MIN_WEB_MM, (web, pair)
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+def test_tower_plate_holes_cut(side):
+    """The tower really has every listed hole (centre and both slot ends open at mid-thickness)."""
+    tower = shoulder_tower(side)
+    x = (tower_inner_x() + motor_face_x()) / 2 * (-1 if side == "left" else 1)
+    for name, y, z, _, sdir, half in tower_plate_holes(side):
+        pts = [(y, z)] if sdir is None else [(y + k * half * sdir[0], z + k * half * sdir[1]) for k in (-1, 0, 1)]
+        assert not any(tower.is_inside((x, py, pz)) for py, pz in pts), name
 
 
 def test_arm_planes_ordered_and_clear():

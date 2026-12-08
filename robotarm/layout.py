@@ -54,7 +54,7 @@ class BaseParams:
     deck_t_mm: float = 10.0
     encoder_allowance_mm: float = 25.0
     height_mm: float = 115.0       # table top -> top plate top (= base motor mounting face)
-    top_plate_t_mm: float = 8.0
+    top_plate_t_mm: float = 10.0
     shelf_t_mm: float = 6.0
 
 
@@ -168,6 +168,17 @@ def motor_slot_dir_yz() -> tuple[float, float]:
     return -math.cos(phi), -math.sin(phi)
 
 
+def arm_motor_axes_yz(side: str) -> tuple[tuple[float, float], tuple[float, float]]:
+    """World (y, z) directions of an arm motor's own x and y axes (MotorSpec frame; shaft +z points inward).
+
+    The motor's y axis lies along its tension slot, like the base motor's, so the slotted M5 holes sit at 45 deg to
+    the slotted pilot (4.4 mm walls; a square aligned with y/z left ~0.06 mm at phi = 30 deg) and the two
+    encoder-bridge holes on the motor x axis lie across the slot."""
+    s = _side_sign(side)
+    dy, dz = motor_slot_dir_yz()
+    return (dz, -dy), (-s * dy, -s * dz)
+
+
 P1_LOCAL: tuple[float, float] = (ArmGeometry().level_arm * math.cos(math.radians(ArmGeometry().u1_deg)),
                                  ArmGeometry().level_arm * math.sin(math.radians(ArmGeometry().u1_deg)))
 
@@ -179,7 +190,7 @@ def p1_local(geo: ArmGeometry = ArmGeometry()) -> tuple[float, float]:
 
 
 def driven_clamp_local_deg(joint: str, limits: JointLimits = JointLimits()) -> float:
-    """Belt-clamp angle on a 200T pulley, relative to its link direction: opposite the motor at mid-travel."""
+    """Belt-clamp angle on a driven arm pulley, relative to its link direction: opposite the motor at mid-travel."""
     motor_dir = 180.0 + ARM_MOTOR_PHI_DEG
     lo, hi = limits.alpha if joint == "alpha" else limits.beta if joint == "beta" else (None, None)
     if lo is None:

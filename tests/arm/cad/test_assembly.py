@@ -8,7 +8,7 @@ from robotarm.board import graveyard_slots, square_xy
 from robotarm.kinematics import Joints, fk, gamma, ik, park
 from robotarm.layout import HOME_OVERTRAVEL_DEG
 from robotarm.linkage import GROUPS, group_transforms
-from robotarm.params import ASA, PETG, BoardParams, JointLimits
+from robotarm.params import ASA, PETG, BoardParams, Drive, JointLimits
 from robotarm.structure import analyze_all
 from robotarm.cad.assembly import (ALLOWED_CONTACT, PRINTED_PARTS, VENDOR_PARTS, bom_rows, build_assembly,
                                    instances, interferences, mass_model_from_cad, print_pose, tcp_from_cad,
@@ -168,6 +168,14 @@ def test_bom_contains():
     assert printed == {k: str(v) for k, v in EXPECTED_PRINTED.items()}
 
 
+def test_bom_names_actual_pulley_teeth():
+    d = Drive()
+    notes = " ".join(r["note"] for r in bom_rows())
+    assert f"puly {d.arm_pulley_teeth}T" in notes and f"vành {d.ring_teeth}T" in notes
+    stale = {f"{t}T" for t in (200, 220, 240) if t not in (d.arm_pulley_teeth, d.ring_teeth)}
+    assert not any(f"puly {t}" in notes for t in stale), notes
+
+
 def test_turret_sweep_within_rear_clear():
     r = turret_sweep_radius()
     assert r > 145.0                         # the arm motors stick out past the towers
@@ -187,3 +195,20 @@ def test_print_pose_rests_on_a_face():
 @pytest.mark.slow
 def test_print_pose_fits_bed():
     assert [p.name for p in PRINTED_PARTS if not fits_bed(print_pose(p))] == []
+
+
+def test_arm_motor_holes_match_towers():
+    """The motor solids sit where the tower plates have their screw and encoder-bridge holes."""
+    from robotarm.cad.turret import tower_plate_holes
+    from robotarm.specs import MotorSpec, encoder_bridge_holes
+    m = MotorSpec()
+    hp = m.hole_pitch_mm / 2
+    local = {"screw": [(a * hp, b * hp) for a in (-1, 1) for b in (-1, 1)], "bridge": list(encoder_bridge_holes(m))}
+    motor = next(p for p in VENDOR_PARTS if p.name == "stepper_motor")
+    for side, (_, loc) in zip(("left", "right"), motor.placement[1:]):
+        holes = tower_plate_holes(side)
+        for kind, pts in local.items():
+            got = sorted((round((loc * Pos(u, v, 0)).position.Y, 3), round((loc * Pos(u, v, 0)).position.Z, 3))
+                         for u, v in pts)
+            want = sorted((round(y, 3), round(z, 3)) for name, y, z, *_ in holes if name.startswith(kind))
+            assert len(got) == len(want) and all(g == approx(w, abs=0.01) for g, w in zip(got, want)), (side, kind)

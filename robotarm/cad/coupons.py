@@ -71,7 +71,7 @@ def _belt_coupon_frame(drive: Drive) -> Location:
 
 def belt_clamp_coupon(drive: Drive = Drive()):
     """A sector of the real shoulder pulley round its belt lock (pocket, slots, endstop flag), laid flat: prints in
-    minutes and proves the clamp blocks, the belt and the tooth profile before the full 200T pulley is printed."""
+    minutes and proves the clamp blocks, the belt and the tooth profile before the full driven pulley is printed."""
     x0, x1 = arm_planes()["shoulder_pulley"]
     r_od = (gt2_pd(drive.arm_pulley_teeth) - GT2_OD_REDUCTION_MM) / 2
     r_in, r_out = r_od - BELT_COUPON_IN_MM, ENDSTOP_FLAG_R_MM + BELT_COUPON_OUT_MM

@@ -11,7 +11,7 @@ import math
 from build123d import Box, Cylinder, Location, Plane, Pos, Rot
 
 from ..layout import (COLLAR_D_MM, DRIVEN_EXTRA_W_MM, HOME_OVERTRAVEL_DEG, PLANE_GAP_MM, BaseParams, TurretParams,
-                      arm_endstop_angle_deg, arm_endstop_yz, arm_planes, base_levels, belt_plane_x, endstop_lead_deg,
+                      arm_endstop_angle_deg, arm_endstop_yz, arm_motor_axes_yz, arm_planes, base_levels, belt_plane_x, endstop_lead_deg,
                       motor_face_x, motor_slot_dir_yz, p1_local, ring_od, shoulder_yz, switch_lever_r_range,
                       tower_inner_x)
 from ..layout import arm_motor_center as _arm_motor_center
@@ -24,7 +24,7 @@ from .common import (CLEAR, INSERT, SELF_TAP, belt_clamp_locations, belt_lock_cu
 __all__ = ["TurretParams", "turret_deck", "hub_preload_plate", "shoulder_tower", "level_bracket",
            "arm_endstop_mount", "arm_motor_center", "yaw_lug_local_deg", "tower_foot_holes", "bracket_foot_holes",
            "arm_endstop_screws_yz", "ARM_ENDSTOP_STANDOFF_MM", "DECK_ACCESS_D_MM", "RING_CLAMP_LOCAL_DEG",
-           "ring_clamp_locations", "arm_switch_location", "deck_access_xy"]
+           "ring_clamp_locations", "arm_switch_location", "deck_access_xy", "tower_plate_holes"]
 
 RING_FLANGE_OVER_MM = 1.5
 PRELOAD_SCREWS = 4
@@ -168,6 +168,30 @@ def arm_endstop_screws_yz(side: str, geo: ArmGeometry = ArmGeometry()) -> list[t
     return [(ey + k * ENDSTOP_SCREW_X_MM * uy, ez + k * ENDSTOP_SCREW_X_MM * uz) for k in (-1, 1)]
 
 
+PlateHole = tuple[str, float, float, float, "tuple[float, float] | None", float]   # name, u, v, d, slot dir, slot half
+
+
+def tower_plate_holes(side: str, geo: ArmGeometry = ArmGeometry(), motor: MotorSpec = MotorSpec(),
+                      drive: Drive = Drive(), tp: TurretParams = TurretParams()) -> list[PlateHole]:
+    """Every hole through a tower web, (y, z): shaft bore, motor pilot + 4 M5 + 2 encoder-bridge M4 (all slotted
+    +/-motor_slot along the tension direction) and the 2 arm-endstop M3 screws."""
+    _, my, mz = _arm_motor_center(side, geo, drive, tp)
+    d, slot = motor_slot_dir_yz(), drive.motor_slot_mm
+    (xy, xz), (yy, yz) = arm_motor_axes_yz(side)
+
+    def at(u: float, v: float) -> tuple[float, float]:
+        return my + u * xy + v * yy, mz + u * xz + v * yz
+
+    sy, sz = shoulder_yz(geo)
+    hp = motor.hole_pitch_mm / 2
+    holes: list[PlateHole] = [("shaft", sy, sz, tp.shaft_d_mm + tp.shaft_clear_mm, None, 0.0),
+                              ("pilot", my, mz, motor.pilot_d_mm + PILOT_CLEAR_MM, d, slot)]
+    holes += [("screw", *at(a * hp, b * hp), CLEAR["M5"], d, slot) for a in (-1, 1) for b in (-1, 1)]
+    holes += [("bridge", *at(u, v), CLEAR["M4"], d, slot) for u, v in encoder_bridge_holes(motor)]
+    holes += [("endstop", py, pz, CLEAR["M3"], None, 0.0) for py, pz in arm_endstop_screws_yz(side, geo)]
+    return holes
+
+
 def shoulder_tower(side: str, geo: ArmGeometry = ArmGeometry(), motor: MotorSpec = MotorSpec(), drive: Drive = Drive(),
                    tp: TurretParams = TurretParams()):
     s = _side(side)
@@ -177,14 +201,18 @@ def shoulder_tower(side: str, geo: ArmGeometry = ArmGeometry(), motor: MotorSpec
     sy, sz = shoulder_yz(geo)
     _, my, mz = _arm_motor_center(side, geo, drive, tp)
     dy, dz = motor_slot_dir_yz()
-    slot = drive.motor_slot_mm
-    bridge = encoder_bridge_holes(motor)[1][0]
-    hy = motor.flange_mm / 2 + abs(dy) * slot + MOTOR_PLATE_MARGIN_MM
-    hz = bridge + abs(dz) * slot + BRIDGE_HEAD_CLEAR_MM
+    (xy, xz), (yy, yz) = arm_motor_axes_yz(side)
+    f = motor.flange_mm / 2 + MOTOR_PLATE_MARGIN_MM
+    motor_pts: list[tuple[float, float]] = []
+    for t in (-drive.motor_slot_mm, drive.motor_slot_mm):     # flange + margin and bridge heads at both slot ends
+        cy, cz = my + t * dy, mz + t * dz
+        motor_pts += [(cy + a * f * xy + b * f * yy, cz + a * f * xz + b * f * yz) for a in (-1, 1) for b in (-1, 1)]
+        for u, v in encoder_bridge_holes(motor):
+            motor_pts += circle_pts((cy + u * xy + v * yy, cz + u * xz + v * yz), BRIDGE_HEAD_CLEAR_MM)
     joint = "alpha" if side == "left" else "beta"
     ey, ez = arm_endstop_yz(joint, geo)
-    pts = [(TOWER_FOOT_Y[0], zf), (TOWER_FOOT_Y[1], zf), (TOWER_FOOT_Y[1], zf + FOOT_T_MM),
-           (my - hy, max(zf, mz - hz)), (my + hy, max(zf, mz - hz)), (my - hy, mz + hz), (my + hy, mz + hz)]
+    pts = [(TOWER_FOOT_Y[0], zf), (TOWER_FOOT_Y[1], zf), (TOWER_FOOT_Y[1], zf + FOOT_T_MM)]
+    pts += [(y, max(zf, z)) for y, z in motor_pts]
     pts += circle_pts((sy, sz), BOSS_R_MM) + circle_pts((ey, ez), ENDSTOP_PAD_R_MM)
     web = yz_plate(hull2d(pts), *_x_span(s, xi, xo))
     fx0, fx1 = _x_span(s, xi - FOOT_W_MM, xi)
@@ -199,21 +227,11 @@ def shoulder_tower(side: str, geo: ArmGeometry = ArmGeometry(), motor: MotorSpec
     bx0, bx1 = _x_span(s, xo - 0.5, xo + BOSS_OUT_MM)
     web += Pos((bx0 + bx1) / 2, sy, sz) * Rot(0, 90, 0) * Cylinder(BOSS_R_MM * 0.7, bx1 - bx0)
     # holes
-    ax0, ax1 = _x_span(s, xi - FOOT_W_MM - 1, xo + BOSS_OUT_MM + 1)
-    web -= yz_hole(sy, sz, tp.shaft_d_mm + tp.shaft_clear_mm, ax0, ax1)
     web -= Pos(sum(_x_span(s, xo, xo + BOSS_OUT_MM)) / 2, sy, sz + BOSS_R_MM) * Cylinder(SELF_TAP[SET_SCREW] / 2,
                                                                                         2 * BOSS_R_MM * 0.7)
-    wx0, wx1 = _x_span(s, xi - 1, xo + 1)
-    d = (dy, dz)
-    web -= yz_hole(my, mz, motor.pilot_d_mm + PILOT_CLEAR_MM, wx0, wx1, d, slot)
-    hp = motor.hole_pitch_mm / 2
-    for oy in (-hp, hp):
-        for oz in (-hp, hp):
-            web -= yz_hole(my + oy, mz + oz, CLEAR["M5"], wx0, wx1, d, slot)
-    for oz in (-bridge, bridge):
-        web -= yz_hole(my, mz + oz, CLEAR["M4"], wx0, wx1, d, slot)
-    for py, pz in arm_endstop_screws_yz(side, geo):
-        web -= yz_hole(py, pz, CLEAR["M3"], wx0, wx1)
+    for name, y, z, dia, sdir, half in tower_plate_holes(side, geo, motor, drive, tp):
+        x0, x1 = _x_span(s, xi - FOOT_W_MM - 1, xo + BOSS_OUT_MM + 1) if name == "shaft" else _x_span(s, xi - 1, xo + 1)
+        web -= yz_hole(y, z, dia, x0, x1, sdir, half)
     for x, y in tower_foot_holes(tp):
         if (x > 0) == (s > 0):
             web -= Pos(x, y, zf + FOOT_T_MM / 2) * Cylinder(CLEAR["M4"] / 2, FOOT_T_MM + 2)
@@ -258,5 +276,5 @@ def arm_switch_location(joint: str, geo: ArmGeometry = ArmGeometry(), tp: Turret
 
 
 def arm_endstop_mount(sw: SwitchSpec = SwitchSpec()):
-    """Spacer block on a tower's inner face; keeps the block itself clear of the 200T pulley plane."""
+    """Spacer block on a tower's inner face; keeps the block itself clear of the driven-pulley plane."""
     return _endstop_block(ARM_ENDSTOP_STANDOFF_MM, sw)

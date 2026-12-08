@@ -14,7 +14,7 @@ from build123d import Compound, Cylinder, GeomType, Location, Plane, Pos, Rot
 
 from ..kinematics import Joints
 from ..layout import (BaseParams, PULLEY_FLANGE_T_MM, PULLEY_HUB_MM, TurretParams, arm_endstop_angle_deg,
-                      arm_endstop_yz, arm_planes, motor_face_x, shoulder_yz, tower_inner_x)
+                      arm_endstop_yz, arm_motor_axes_yz, arm_planes, motor_face_x, shoulder_yz, tower_inner_x)
 from ..linkage import group_transforms
 from ..params import PETG, ArmGeometry, Drive, GripperParams, MassModel, gt2_pd
 from ..specs import B608, B625, B6010, MotorSpec, ServoSpec, SwitchSpec
@@ -205,7 +205,8 @@ def _608_placement(geo: ArmGeometry = _GEO) -> tuple[tuple[str, Location], ...]:
 
 def _arm_motor_location(side: str) -> Location:
     s = 1.0 if side == "left" else -1.0          # shaft points inward
-    return Location(Plane(origin=turret.arm_motor_center(side), x_dir=(0.0, 0.0, 1.0), z_dir=(s, 0.0, 0.0)))
+    (xy, xz), _ = arm_motor_axes_yz(side)
+    return Location(Plane(origin=turret.arm_motor_center(side), x_dir=(0.0, xy, xz), z_dir=(s, 0.0, 0.0)))
 
 
 def _shaft_spans(geo: ArmGeometry = _GEO) -> dict[str, tuple[str, float, float, float, float]]:
@@ -537,7 +538,7 @@ def _fasteners() -> list[dict[str, str]]:
         ("vít M5", 4 * len(_MOTOR_LOCS) + 6, "M5 lục giác chìm", "4 vít mỗi motor + 6 chốt thanh nối"),
         ("tán cấy nhiệt M5", 6, "M5 heat-set, Ø6.4", "chốt C, R, P1, Q1, Q2, W2"),
         ("vít M3", m3, "M3 lục giác chìm, dài 8–20 mm",
-         "bắt puly 200T, cần khuỷu, gripper, giá công tắc hành trình"),
+         f"bắt puly {_drive.arm_pulley_teeth}T, cần khuỷu, gripper, giá công tắc hành trình"),
         ("tán cấy nhiệt M3", 2 * arm.PULLEY_SCREWS + arm.LEVER_SCREWS + len(lp.WRIST_MOUNT_XY) + 2,
          "M3 heat-set, Ø4.2", "hub khâu trên, tay quay, khâu dưới, cầu cổ tay, nắp đế"),
         ("vít trí M3", 2, "M3×4 set screw", "khóa trục vai ở 2 tháp"),
@@ -548,10 +549,10 @@ def _fasteners() -> list[dict[str, str]]:
     d = Drive()
     belts = [
         ("đai GT2 đế", 1, f"GT2 bản 10 mm, dài ≥ {belt_length_mm(d.cd_base_mm, d.ring_teeth, d.base_motor_teeth):.0f}"
-         f" mm", "đai hở, kẹp 2 đầu trên vành 240T"),
+         f" mm", f"đai hở, kẹp 2 đầu trên vành {d.ring_teeth}T"),
         ("đai GT2 vai/khuỷu", 2, f"GT2 bản 10 mm, dài ≥ "
          f"{belt_length_mm(d.cd_arm_mm, d.arm_pulley_teeth, d.arm_motor_teeth):.0f} mm",
-         "đai hở, kẹp 2 đầu trên puly 200T"),
+         f"đai hở, kẹp 2 đầu trên puly {d.arm_pulley_teeth}T"),
     ]
     return [{"item": i, "qty": str(q), "spec": s, "note": n} for i, q, s, n in rows + belts]
 
