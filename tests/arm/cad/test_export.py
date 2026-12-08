@@ -61,3 +61,17 @@ def test_write_viewer_site_packs_glb_as_json(tmp_path):
     assert packed in paths
     d = json.loads(packed.read_text())
     assert d["format"] == "glb-base64" and d["bytes"] == len(glb) and base64.b64decode(d["data"]) == glb
+
+
+def test_export_refuses_when_preflight_fails(tmp_path, monkeypatch):
+    """Final review finding #4: with a failing pre-export check (e.g. the base encoder hits the flange after a
+    MotorSpec edit) export writes nothing and exits non-zero."""
+    import robotarm.cad.export as ex
+    monkeypatch.setattr(ex, "preflight", lambda: ["encoder_bridge.1 ∩ base_housing: 20.9 mm³"])
+    assert ex.main(["--hardware", str(tmp_path / "hw"), "--viewer", str(tmp_path / "v")]) != 0
+    assert not (tmp_path / "hw").exists() and not (tmp_path / "v").exists()
+
+
+def test_preflight_passes_for_defaults():
+    from robotarm.cad.export import preflight
+    assert preflight() == []

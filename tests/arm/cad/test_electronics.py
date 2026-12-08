@@ -50,9 +50,11 @@ def test_bridge_clears_motor(rear):
     assert (magnet_holder(m, a) & motor_solid(m)).volume < 1.0
 
 
-def test_base_encoder_within_allowance():
-    m, bp = MotorSpec(), BaseParams()
-    assert -encoder_bridge(m).bounding_box().min.Z <= m.body_len_mm + bp.encoder_allowance_mm
+def test_encoder_depth_matches_bridge():
+    """layout.base_height_mm sizes the base from electronics.encoder_depth_mm: it must be the bridge's real depth."""
+    from robotarm.electronics import encoder_depth_mm
+    for m in (MotorSpec(), MotorSpec(body_len_mm=81.0, rear_shaft_len_mm=20.0)):
+        assert -encoder_bridge(m).bounding_box().min.Z == approx(encoder_depth_mm(m), abs=0.01)
 
 
 @pytest.mark.parametrize("j", [park(), Joints(90.0, 60.0, -30.0), Joints(-90.0, 60.0, -30.0)])

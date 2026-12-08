@@ -58,10 +58,17 @@ def test_base_motor_inside_wall(housing):
         assert (base_motor_placement(dc) * motor_solid(m) & housing).volume < 1.0
 
 
-def test_base_encoder_above_flange():
-    bp = BaseParams()
-    lv = base_levels(bp)
-    assert lv.motor_face_z - MotorSpec().body_len_mm - bp.encoder_allowance_mm >= lv.flange_top_z + 2
+@pytest.mark.parametrize("body", [76.0, 81.0])
+@pytest.mark.parametrize("rear", [15.0, 20.0])
+def test_base_grows_with_motor_and_encoder(body, rear):
+    """Final review finding #4: the base height follows MotorSpec, so the base motor's encoder bridge stays clear of
+    the floor flange whatever body / rear-shaft length is measured (fixed 115 mm: rear 20 or body 81 hit it)."""
+    from robotarm.cad.electronics import encoder_bridge
+    m, bp = MotorSpec(body_len_mm=body, rear_shaft_len_mm=rear), BaseParams()
+    lv = base_levels(bp, m)
+    bridge = Pos(0, -Drive().cd_base_mm, lv.motor_face_z) * encoder_bridge(m)
+    assert bridge.bounding_box().min.Z >= lv.flange_top_z + 2.0 - 1e-6
+    assert (bridge & base_housing(bp, m)).volume < 1.0
 
 
 def test_shelf_slides():

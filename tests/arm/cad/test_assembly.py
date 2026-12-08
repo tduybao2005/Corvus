@@ -38,12 +38,13 @@ EXPECTED_PRINTED = {
     "elbow_crank": 1, "belt_clamp": 6, "rod_end": 6, "elbow_triangle": 1, "wrist_plate": 1, "rod_jig": 1,
     "gripper_housing": 1, "pinion": 1, "jaw_left": 1, "jaw_right": 1, "gripper_rack": 2, "finger_pad": 2,
     "encoder_bridge": 3, "magnet_holder": 3, "enclosure_tray": 1, "enclosure_lid": 1,
+    "shaft_spacer_16_10": 1, "shaft_spacer_1_00": 8, "shaft_spacer_5_10": 1, "shaft_spacer_10_25": 2, "pin_spacer": 6,
 }
 OFF_ARM = {"rod_jig", "enclosure_tray", "enclosure_lid"}     # printed, but not mounted on the arm
 EXPECTED_VENDOR = {
     "stepper_motor": 3, "bearing_608": 13, "bearing_625": 6, "rod_pin_screw": 6, "bearing_6010": 2, "shaft_shoulder": 1,
     "shaft_elbow": 1, "shaft_wrist": 1, "rod_tube": 3, "pulley_20T": 2, "pulley_30T": 1, "servo": 1,
-    "endstop_switch": 3, "guide_rod": 2, "as5600": 3, "magnet": 3,
+    "endstop_switch": 3, "guide_rod": 2, "as5600": 3, "magnet": 3, "shaft_collar": 4,
 }
 
 
@@ -262,3 +263,72 @@ def test_rod_pin_heads_clear_at_beta_homing():
     lim = JointLimits()
     for j in (Joints(0, 30, lim.beta[0] - HOME_OVERTRAVEL_DEG), Joints(0, 90, lim.beta[1])):
         assert [h for h in interferences(j) if "rod_pin_screw" in h[0] + h[1]] == [], j
+
+
+def _world_bb(i, T):
+    return (to_location(T[i.group]) * i.shape).bounding_box()
+
+
+def test_shaft_stacks_are_closed():
+    """Final review finding #5: on every Ø8 shaft the 608 inner races, shaft spacers and end stops form one closed
+    chain (no gap > 0.05 mm, no overlap; two 608s of one body are spanned by that body), so no body can walk along
+    its shaft. Stops: the tower faces and the fixed
+    level bracket at S; a shaft collar at each end of E and W, which the shaft must reach."""
+    from robotarm.layout import arm_planes, tower_inner_x
+    T = group_transforms(Joints(0, 90, 0))           # yaw 0: every shaft lies along world x
+    inst = instances()
+    shafts = {i.part: _world_bb(i, T) for i in inst if i.part in ("shaft_shoulder", "shaft_elbow", "shaft_wrist")}
+    assert set(shafts) == {"shaft_shoulder", "shaft_elbow", "shaft_wrist"}
+    stack_parts = [i for i in inst if i.part in ("bearing_608", "shaft_collar") or i.part.startswith("shaft_spacer")]
+    assert any(i.part == "shaft_collar" for i in stack_parts) and any(i.part.startswith("shaft_spacer")
+                                                                      for i in stack_parts)
+    used = 0
+    for name, sb in shafts.items():
+        yz = (sb.center().Y, sb.center().Z)
+        items = []
+        for i in stack_parts:
+            b = _world_bb(i, T)
+            if abs(b.center().Y - yz[0]) < 0.1 and abs(b.center().Z - yz[1]) < 0.1:
+                items.append((b.min.X, b.max.X, i.part, i.group))
+        used += len(items)
+        if name == "shaft_shoulder":
+            fx = arm_planes()["fixed"]
+            items += [(-1e9, -tower_inner_x(), "tower", "turret"), (fx[0], fx[1], "level_bracket", "turret"),
+                      (tower_inner_x(), 1e9, "tower", "turret")]
+        else:
+            ends = sorted(items)
+            assert ends[0][2] == "shaft_collar" and ends[-1][2] == "shaft_collar", (name, ends[0], ends[-1])
+            assert sb.min.X <= ends[0][0] + 0.01 and sb.max.X >= ends[-1][1] - 0.01, name
+        items.sort()
+        for a, b in zip(items, items[1:]):
+            if a[2] == b[2] == "bearing_608" and a[3] == b[3]:
+                continue                             # two seats of one body: the body spans the gap
+            assert -0.01 <= b[0] - a[1] <= 0.05, (name, a, b)
+    assert used == len(stack_parts)                  # every spacer / collar / 608 sits on one of the three shafts
+
+
+def test_rod_pin_spacers_fill_the_gap():
+    """Final review finding #5: each rod pin carries a spacer from its 625 inner race to the plate it is pinned to."""
+    from robotarm.layout import arm_planes
+    p = arm_planes()
+    faces = (p["fixed"][1], p["crank"][0])
+    inst = instances()
+    sp = [i for i in inst if i.part == "pin_spacer"]
+    assert len(sp) == 6
+    T = group_transforms(Joints(0, 90, 0))
+    b625 = [_world_bb(i, T) for i in inst if i.part == "bearing_625"]
+    for i in sp:
+        b = _world_bb(i, T)
+        near = [c for c in b625 if abs(c.center().Y - b.center().Y) < 0.1 and abs(c.center().Z - b.center().Z) < 0.1]
+        assert len(near) == 1, i.label
+        c = near[0]
+        inner, outer = (b.min.X, b.max.X) if b.min.X >= c.max.X - 0.01 else (b.max.X, b.min.X)
+        assert min(abs(inner - c.max.X), abs(inner - c.min.X)) < 0.01, i.label
+        assert min(abs(outer - f) for f in faces) < 0.01, (i.label, outer)
+
+
+def test_bom_lists_shaft_retention():
+    rows = {r["item"]: r for r in bom_rows()}
+    assert rows["shaft_collar"]["qty"] == "4" and "Ø8" in rows["shaft_collar"]["spec"]
+    assert rows["pin_spacer"]["qty"] == "6"
+    assert sum(int(r["qty"]) for k, r in rows.items() if k.startswith("shaft_spacer_")) == 12

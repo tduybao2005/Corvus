@@ -39,6 +39,14 @@ ROD_RUN_CLEAR_MM = 0.5            # rod-end eye inside its 7 mm plane: 0.5 each 
 BELT_TAIL_MM = 30.0               # belt length past each clamp, for tensioning
 BELT_T_MM = 1.4                   # GT2 belt overall thickness (render-only belt bands)
 SWEEP_TESS_MM = 0.5
+SPACER_OD_MM = 12.0               # printed shaft spacer: bears on the 608 inner race only (seat reliefs, pulley bores Ø14)
+SPACER_ID_MM = 8.2
+SPACER_MIN_MM = 0.05              # smaller axial gaps between bodies are taken as touching
+SHAFT_SHIM_MM = 1.0               # E/W: outermost 608 -> shaft collar
+COLLAR_OD_MM = 16.0               # Ø8 aluminium shaft collar, M4 set screw (steel ones break the torque budget)
+COLLAR_W_MM = 9.0
+PIN_SPACER_OD_MM = 8.0            # rod pin spacer: bears on the 625 inner race only
+PIN_SPACER_ID_MM = 5.3
 GRIPPER_PRINTED = ("gripper_housing", "pinion", "jaw_left", "jaw_right", "gripper_rack", "finger_pad")
 ROD_GROUPS = ("rod_elbow", "rod_level1", "rod_level2")
 # arm-mass groups (structure.MassModel): elbow_drive is centred on S and is carried by the turret
@@ -196,6 +204,11 @@ def _printed_placement(name: str) -> list[tuple[str, Location]]:
                 + [("elbow_drive", loc) for loc in arm.pulley_clamp_locations("beta")])
     if name == "rod_end":
         return [(g, loc) for g in ROD_GROUPS for loc in _rod_end_locations(g)]
+    if name == "pin_spacer":
+        z = lp.ROD_LIP_T_MM + B625.B + _pin_spacer_t() / 2
+        return [(g, loc * Pos(0, 0, z)) for g in ROD_GROUPS for loc in _rod_end_locations(g)]
+    if name.startswith("shaft_spacer_"):
+        return _spacer_placement()[name]
     if name in ("encoder_bridge", "magnet_holder"):      # drawn in the motor frame
         return list(_MOTOR_LOCS)
     return [(_PRINTED[name].group, Location())]
@@ -208,17 +221,102 @@ def _x_axis(x0: float, x1: float, y: float = 0.0, z: float = 0.0) -> Location:
     return Pos((x0 + x1) / 2, y, z) * Rot(0, 90, 0)
 
 
-def _608_placement(geo: ArmGeometry = _GEO) -> tuple[tuple[str, Location], ...]:
-    """Every 608 seat of the arm (see robotarm.cad.arm docstring), as (group, x0 of the bearing, y)."""
+def _608_seats(geo: ArmGeometry = _GEO) -> tuple[tuple[str, str, float, float], ...]:
+    """Every 608 seat of the arm (see robotarm.cad.arm docstring), as (joint, group, x0 of the bearing, y)."""
     p, B = arm_planes(), B608.B
-    seats = [("upper_arm", p["shoulder_pulley"][1], 0.0), ("upper_arm", p["upper_arm"][1] - B, 0.0),
-             ("upper_arm", p["upper_arm"][0], geo.L2), ("upper_arm", p["upper_arm"][1] - B, geo.L2),
-             ("elbow_drive", p["level_rods"][0], 0.0), ("elbow_drive", p["elbow_pulley"][1] - B, 0.0),
-             ("elbow_triangle", p["fixed"][0], 0.0),
-             ("forearm", p["forearm"][0], 0.0), ("forearm", p["crank"][1] - B, 0.0),
-             ("forearm", p["forearm"][0], geo.L3), ("forearm", p["forearm"][1] - B, geo.L3),
-             ("wrist", p["fixed"][0], 0.0), ("wrist", p["rod_elbow"][0], 0.0)]
-    return tuple((g, _x_axis(x0, x0 + B, y)) for g, x0, y in seats)
+    return (("S", "upper_arm", p["shoulder_pulley"][1], 0.0), ("S", "upper_arm", p["upper_arm"][1] - B, 0.0),
+            ("E", "upper_arm", p["upper_arm"][0], geo.L2), ("E", "upper_arm", p["upper_arm"][1] - B, geo.L2),
+            ("S", "elbow_drive", p["level_rods"][0], 0.0), ("S", "elbow_drive", p["elbow_pulley"][1] - B, 0.0),
+            ("E", "elbow_triangle", p["fixed"][0], 0.0),
+            ("E", "forearm", p["forearm"][0], 0.0), ("E", "forearm", p["crank"][1] - B, 0.0),
+            ("W", "forearm", p["forearm"][0], geo.L3), ("W", "forearm", p["forearm"][1] - B, geo.L3),
+            ("W", "wrist", p["fixed"][0], 0.0), ("W", "wrist", p["rod_elbow"][0], 0.0))
+
+
+def _608_placement(geo: ArmGeometry = _GEO) -> tuple[tuple[str, Location], ...]:
+    return tuple((g, _x_axis(x0, x0 + B608.B, y)) for _, g, x0, y in _608_seats(geo))
+
+
+@lru_cache(maxsize=None)
+def shaft_stacks(geo: ArmGeometry = _GEO) -> dict[str, dict[str, list[tuple[float, float]]]]:
+    """Axial stack of each joint shaft: joint -> {"spacers": [(x0, x1)], "collars": [(x0, x1)]}.
+
+    The 608 seats open outward, so each body is held by its outermost inner races; a spacer fills every gap between
+    inner races of different bodies. S ends on the tower faces (shaft locked in the towers) and passes the fixed
+    level bracket; E and W turn on free shafts, so each end gets a SHAFT_SHIM_MM spacer and a shaft collar."""
+    B = B608.B
+    out = {}
+    for joint in ("S", "E", "W"):
+        ivs = sorted((x0, x0 + B, g) for j, g, x0, _ in _608_seats(geo) if j == joint)
+        collars = []
+        if joint == "S":
+            fx = arm_planes()["fixed"]
+            ivs = sorted(ivs + [(-math.inf, -tower_inner_x(), "tower"), (fx[0], fx[1], "level_bracket"),
+                                (tower_inner_x(), math.inf, "tower")])
+        else:
+            lo, hi = ivs[0][0] - SHAFT_SHIM_MM, ivs[-1][1] + SHAFT_SHIM_MM
+            ivs = [(lo, ivs[0][0], "shim")] + ivs + [(ivs[-1][1], hi, "shim")]
+            collars = [(lo - COLLAR_W_MM, lo), (hi, hi + COLLAR_W_MM)]
+        spacers = [(a[0], a[1]) for a in ivs if a[2] == "shim"]
+        for a, b in zip(ivs, ivs[1:]):
+            gap = b[0] - a[1]
+            if gap < -1e-9:
+                raise AssertionError(f"{joint}: {a} overlaps {b}")
+            if a[2] != b[2] and gap > SPACER_MIN_MM:
+                spacers.append((a[1], b[0]))
+        out[joint] = {"spacers": sorted(spacers), "collars": collars}
+    return out
+
+
+_JOINT_SHAFT = {"S": "shaft_shoulder", "E": "shaft_elbow", "W": "shaft_wrist"}
+
+
+def _spacer_name(length_mm: float) -> str:
+    return "shaft_spacer_" + f"{length_mm:.2f}".replace(".", "_")
+
+
+def _spacer_solid(length_mm: float):
+    return Cylinder(SPACER_OD_MM / 2, length_mm) - Cylinder(SPACER_ID_MM / 2, length_mm + 1)
+
+
+def _spacer_placement() -> dict[str, list[tuple[str, Location]]]:
+    out: dict[str, list[tuple[str, Location]]] = {}
+    for joint, st in shaft_stacks().items():
+        g, _, _, y, z = _shaft_spans()[_JOINT_SHAFT[joint]]
+        for x0, x1 in st["spacers"]:
+            out.setdefault(_spacer_name(x1 - x0), []).append((g, _x_axis(x0, x1, y, z)))
+    return out
+
+
+def _spacer_parts() -> list[PrintedPart]:
+    where = {"S": "vai", "E": "khuỷu", "W": "cổ tay"}
+    parts = []
+    for name, placed in _spacer_placement().items():
+        L = float(name.removeprefix("shaft_spacer_").replace("_", "."))
+        joints = sorted({j for j, st in shaft_stacks().items() for a, b in st["spacers"]
+                         if _spacer_name(b - a) == name}, key="SEW".index)
+        parts.append(PrintedPart(name, placed[0][0], _cached(_spacer_solid, L), len(placed), _FLAT, "xy",
+                                 note=f"vòng đệm trục Ø{SPACER_OD_MM:g}/Ø{SPACER_ID_MM:g} dài {L:g} mm, chỉ tì vòng "
+                                      f"trong 608; trục {', '.join(where[j] for j in joints)}"))
+    return parts
+
+
+def _pin_spacer_t(geo: ArmGeometry = _GEO) -> float:
+    """625 inner race -> face of the plate the rod pin screws into; the same for all six pins."""
+    p = arm_planes()
+    t = {}
+    for g in ROD_GROUPS:
+        s, xo = _rod_side(g)
+        race = xo + s * (lp.ROD_LIP_T_MM + B625.B)
+        plate = p["crank"][0] if s > 0 else p["fixed"][1]
+        t[g] = round(abs(plate - race), 6)
+    assert len(set(t.values())) == 1, t
+    return t[ROD_GROUPS[0]]
+
+
+def _pin_spacer_solid():
+    t = _pin_spacer_t()
+    return Cylinder(PIN_SPACER_OD_MM / 2, t) - Cylinder(PIN_SPACER_ID_MM / 2, t + 1)
 
 
 def _arm_motor_location(side: str) -> Location:
@@ -228,13 +326,15 @@ def _arm_motor_location(side: str) -> Location:
 
 
 def _shaft_spans(geo: ArmGeometry = _GEO) -> dict[str, tuple[str, float, float, float, float]]:
-    """name -> (group, x0, x1, y, z) of the Ø8 steel shafts."""
+    """name -> (group, x0, x1, y, z) of the Ø8 steel shafts; E and W run collar to collar."""
     p = arm_planes()
     xs = motor_face_x() + turret.BOSS_OUT_MM
     sy, sz = shoulder_yz(geo)
+    st = shaft_stacks(geo)
+    ce, cw = st["E"]["collars"], st["W"]["collars"]
     return {"shaft_shoulder": ("turret", -xs, xs, sy, sz),
-            "shaft_elbow": ("upper_arm", p["upper_arm"][0], p["crank"][1], geo.L2, 0.0),
-            "shaft_wrist": ("forearm", p["fixed"][0], p["crank"][0], geo.L3, 0.0)}
+            "shaft_elbow": ("upper_arm", ce[0][0], ce[-1][1], geo.L2, 0.0),
+            "shaft_wrist": ("forearm", cw[0][0], cw[-1][1], geo.L3, 0.0)}
 
 
 def _shaft(name: str) -> Callable[[], object]:
@@ -242,9 +342,18 @@ def _shaft(name: str) -> Callable[[], object]:
     return _cached(Cylinder, TurretParams().shaft_d_mm / 2, x1 - x0)
 
 
+# E and W axles ride on the arm (shoulder torque budget): aluminium; the shoulder shaft sits in the turret: steel.
+SHAFT_ALU = ("shaft_elbow", "shaft_wrist")
+
+
 def _shaft_vendor(name: str) -> VendorPart:
     g, x0, x1, y, z = _shaft_spans()[name]
-    return VendorPart(name, _shaft(name), f"Thép Ø{TurretParams().shaft_d_mm:g} h6, dài {x1 - x0:.0f} mm",
+    d = TurretParams().shaft_d_mm
+    if name in SHAFT_ALU:
+        return VendorPart(name, _shaft(name), f"Nhôm 6061 Ø{d:g} (thanh kéo), dài {x1 - x0:.0f} mm",
+                          ((g, _x_axis(x0, x1, y, z)),), density_g_cm3=ALU_G_CM3,
+                          note="trục khớp, đứng yên với vòng trong 608; kẹp cụm bằng 2 vòng chặn")
+    return VendorPart(name, _shaft(name), f"Thép Ø{d:g} h6, dài {x1 - x0:.0f} mm",
                       ((g, _x_axis(x0, x1, y, z)),), density_g_cm3=STEEL_G_CM3, note="trục khớp")
 
 
@@ -277,6 +386,26 @@ def _guide_rod_solid(gp: GripperParams = GripperParams()):
     return Cylinder(gp.rod_d_mm / 2, grip.guide_rod_length_mm(gp))
 
 
+def _collar_solid():
+    return Cylinder(COLLAR_OD_MM / 2, COLLAR_W_MM) - Cylinder(TurretParams().shaft_d_mm / 2, COLLAR_W_MM + 1)
+
+
+def _collar_placement() -> tuple[tuple[str, Location], ...]:
+    out = []
+    for joint, st in shaft_stacks().items():
+        g, _, _, y, z = _shaft_spans()[_JOINT_SHAFT[joint]]
+        out += [(g, _x_axis(x0, x1, y, z)) for x0, x1 in st["collars"]]
+    return tuple(out)
+
+
+_i = next(k for k, p in enumerate(PRINTED_PARTS) if p.name == "rod_jig")
+PRINTED_PARTS[_i:_i] = _spacer_parts() + [
+    PrintedPart("pin_spacer", "rod_elbow", _cached(_pin_spacer_solid), 6, _FLAT, "xy",
+                note=f"vòng đệm chốt thanh nối Ø{PIN_SPACER_OD_MM:g}/Ø{PIN_SPACER_ID_MM:g} dày {_pin_spacer_t():g} mm, "
+                     "giữa vòng trong 625 và tấm được bắt chốt")]
+_PRINTED = {p.name: p for p in PRINTED_PARTS}
+
+
 _MOTOR_LOCS = (("base", base.base_motor_placement()), ("turret", _arm_motor_location("left")),
                ("turret", _arm_motor_location("right")))
 _drive = Drive()
@@ -298,6 +427,10 @@ VENDOR_PARTS: list[VendorPart] = [
     _shaft_vendor("shaft_shoulder"),
     _shaft_vendor("shaft_elbow"),
     _shaft_vendor("shaft_wrist"),
+    VendorPart("shaft_collar", _cached(_collar_solid), f"Vòng chặn trục Ø{TurretParams().shaft_d_mm:g} bằng nhôm "
+               f"(shaft collar) OD{COLLAR_OD_MM:g}×{COLLAR_W_MM:g}, vít trí M4", _collar_placement(),
+               density_g_cm3=ALU_G_CM3,
+               note="2 đầu trục khuỷu và trục cổ tay, sau vòng đệm 1 mm"),
     VendorPart("rod_tube", _cached(_tube_solid), f"Ống nhôm {lp.RodEndParams().tube_od_mm:g}×"
                f"{lp.RodEndParams().tube_wall_mm:g}, cắt {lp.tube_cut_length(_GEO.L2):.0f} mm",
                _tube_placement(), density_g_cm3=ALU_G_CM3, note="dán vào 2 đầu thanh bằng rod_jig"),

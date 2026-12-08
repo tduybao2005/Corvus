@@ -67,9 +67,10 @@ def base_motor_xy(drive: Drive = Drive()) -> tuple[float, float]:
     return 0.0, -drive.cd_base_mm
 
 
-def base_motor_placement(offset_mm: float = 0.0, bp: BaseParams = BaseParams(), drive: Drive = Drive()) -> Location:
+def base_motor_placement(offset_mm: float = 0.0, bp: BaseParams = BaseParams(), drive: Drive = Drive(),
+                         motor: MotorSpec = MotorSpec()) -> Location:
     """Base motor (MotorSpec frame) with its centre distance changed by offset_mm (+ = away from the axis)."""
-    return Location((0.0, -(drive.cd_base_mm + offset_mm), base_levels(bp).motor_face_z))
+    return Location((0.0, -(drive.cd_base_mm + offset_mm), base_levels(bp, motor).motor_face_z))
 
 
 def _annulus(r_in: float, r_out: float, z0: float, z1: float):
@@ -147,7 +148,7 @@ def _yaw_mount_screws() -> list[tuple[float, float]]:
 
 
 def base_housing(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec(), drive: Drive = Drive()):
-    lv: BaseLevels = base_levels(bp)
+    lv: BaseLevels = base_levels(bp, motor)
     R = bp.od_mm / 2
     r_in = R - bp.wall_mm
     bore_r = bp.bearing.D / 2
@@ -198,7 +199,7 @@ def base_housing(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec(), 
 
 def _jack_lug(bp: BaseParams, motor: MotorSpec, drive: Drive):
     """Ledge out of the top plate (45 deg gusset under it) carrying the jack-screw lug behind the shelf tab."""
-    lv = base_levels(bp)
+    lv = base_levels(bp, motor)
     R = bp.od_mm / 2
     hw = JACK_LUG_HALF_W_MM
     y_out, y_in = _jack_lug_y(motor, drive)
@@ -244,7 +245,7 @@ def shelf_holes(motor: MotorSpec = MotorSpec(), drive: Drive = Drive()
 def base_motor_shelf(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec(), drive: Drive = Drive()):
     """Plate on the top plate that carries the base motor (hanging below). The motor bolts rigidly to it; the plate
     slides +/-motor_slot along y on its four slotted bolts and is pulled outward by the jack screw in its rear tab."""
-    lv = base_levels(bp)
+    lv = base_levels(bp, motor)
     z0, z1 = lv.motor_face_z, lv.shelf_top_z
     hw = _shelf_half_w(motor)
     y_out, y_in = _shelf_y(motor, drive)

@@ -1,7 +1,8 @@
 """Parallelogram parts: rod ends (625 + glued Al tube), elbow triangle, wrist plate, rod gluing jig.
 
 Rod pins: an M5 button-head screw (ISO 7380, low head: layout.LEVEL_RODS_GAP_MM) goes through the rod end's 625
-from the rod-plane side into an M5 heat insert in the plate it is pinned to (spacer washer 2.5 mm between the inner race and the plate).
+from the rod-plane side into an M5 heat insert in the plate it is pinned to; a printed pin_spacer (assembly,
+1.5 mm) sits between the inner race and the plate.
 """
 from __future__ import annotations
 

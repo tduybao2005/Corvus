@@ -9,6 +9,7 @@ import math
 from dataclasses import dataclass
 
 from .params import ArmGeometry, BoardParams, Drive, JointLimits, StructureParams, gt2_pd
+from .electronics import encoder_depth_mm
 from .specs import B6010, Bearing, MotorSpec, SwitchSpec
 
 # GT2 pulley body (matches robotarm.cad.vendor.gt2_pulley_solid)
@@ -57,8 +58,8 @@ class BaseParams:
     hub_id_mm: float = 36.0
     deck_d_mm: float = 260.0
     deck_t_mm: float = 10.0
-    encoder_allowance_mm: float = 25.0
-    height_mm: float = 115.0       # table top -> top plate top (= base motor mounting face)
+    encoder_clear_mm: float = 2.0  # base encoder bridge bottom above the floor flange
+    height_mm: float = 115.0       # table top -> top plate top (= base motor mounting face); minimum, see base_height_mm
     top_plate_t_mm: float = 10.0
     shelf_t_mm: float = 6.0
 
@@ -90,10 +91,16 @@ class BaseLevels:
     deck_top_z: float
 
 
+def base_height_mm(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec()) -> float:
+    """Table top -> base motor mounting face: bp.height_mm, raised when the base motor (hanging under that face) plus
+    its rear-shaft encoder would come within encoder_clear_mm of the floor flange (final review finding #4)."""
+    return max(bp.height_mm, bp.flange_t_mm + bp.encoder_clear_mm + encoder_depth_mm(motor))
+
+
 def base_levels(bp: BaseParams = BaseParams(), motor: MotorSpec = MotorSpec(), board: BoardParams = BoardParams(),
                 sp: StructureParams = StructureParams()) -> BaseLevels:
     bottom = -board.board_thickness_mm
-    top = bottom + bp.height_mm
+    top = bottom + base_height_mm(bp, motor)
     upper = top - bp.bearing.B / 2
     lower = upper - bp.bearing_spacing_mm
     lower_bottom = lower - bp.bearing.B / 2

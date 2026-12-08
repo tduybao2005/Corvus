@@ -31,7 +31,10 @@ from build123d import Compound, Location, export_gltf, export_step, export_stl
 from ..board import square_xy
 from ..kinematics import Joints, ik, park
 from ..linkage import GROUPS, group_transforms
-from ..params import MassModel
+from ..electronics import encoder_depth_mm
+from ..layout import BaseParams, base_levels
+from ..params import JointLimits, MassModel
+from ..specs import MotorSpec
 from ..viewer_data import write_viewer_json
 from . import assembly as asm
 from .electronics import enclosure_compound
@@ -144,12 +147,36 @@ def write_render(out_dir: Path) -> list[Path]:
     return paths
 
 
+ENCODER_PARTS = frozenset({"encoder_bridge", "magnet_holder", "as5600", "magnet"})
+
+
+def preflight() -> list[str]:
+    """Checks that must pass before anything is written (final review finding #4): after a MotorSpec edit the base
+    motor's encoder bridge must stay above the floor flange, and no encoder part may touch anything at park or at
+    either yaw limit. Returns one line per failure."""
+    bp, m = BaseParams(), MotorSpec()
+    lv = base_levels(bp, m)
+    out = []
+    gap = lv.motor_face_z - encoder_depth_mm(m) - lv.flange_top_z
+    if gap < bp.encoder_clear_mm - 1e-6:
+        out.append(f"base encoder bridge {gap:.2f} mm above the floor flange < {bp.encoder_clear_mm:g} mm")
+    yaw = JointLimits().yaw
+    for j in (park(), Joints(yaw[0], 60.0, -30.0), Joints(yaw[1], 60.0, -30.0)):
+        out += [f"{j}: {a} ∩ {b} {v:.1f} mm³" for a, b, v in asm.interferences(j, only=ENCODER_PARTS)]
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m robotarm.cad.export", description=__doc__.splitlines()[0])
     ap.add_argument("--hardware", type=Path, required=True, help="output dir for stl/, arm.step, bom.csv, mass.json")
     ap.add_argument("--viewer", type=Path, required=True, help="output dir for the group GLBs and the simulation page")
     ap.add_argument("--render", type=Path, default=None, help="output dir for home/reach GLB (default <viewer>/../render)")
     a = ap.parse_args(argv)
+    problems = preflight()
+    if problems:
+        print("export refused, nothing written (fix robotarm/specs.py or layout, then run the tests):")
+        print("\n".join(f"  - {x}" for x in problems))
+        return 2
     hw = a.hardware
     hw.mkdir(parents=True, exist_ok=True)
     stl = write_stl(hw / "stl")

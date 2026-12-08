@@ -29,6 +29,8 @@ FAN_SCREW_PITCH_MM = 50.0         # 60 mm fan
 VENT_SLOT_MM = (4.0, 40.0)        # exhaust slot w x h (right wall)
 VENT_PITCH_MM = 10.0
 
+ENCODER_POCKET_FLOOR_MM = 2.0     # encoder_bridge cross-bar material under the AS5600 board
+
 
 def _component(name: str) -> Component:
     return next(c for c in ELECTRONICS if c.name == name)
@@ -135,3 +137,8 @@ def encoder_sensor_offset_mm(m: MotorSpec = MotorSpec(), a: AS5600Spec = AS5600S
 def encoder_seat_mm(m: MotorSpec = MotorSpec(), a: AS5600Spec = AS5600Spec()) -> float:
     """Board back (the bridge's pocket floor) below the motor mounting face: the chip faces the magnet."""
     return encoder_sensor_offset_mm(m, a) + a.chip_mm[2] + a.board_mm[2]
+
+
+def encoder_depth_mm(m: MotorSpec = MotorSpec(), a: AS5600Spec = AS5600Spec()) -> float:
+    """Lowest point of the encoder bridge below the motor mounting face (pocket floor under the board)."""
+    return encoder_seat_mm(m, a) + ENCODER_POCKET_FLOOR_MM

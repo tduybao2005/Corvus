@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from build123d import Align, Box, Compound, Cylinder, Location, Pos, Rot
 
-from ..electronics import (TRAY_Z_WORLD_MM, VENT_SLOT_MM, encoder_seat_mm, enclosure_outer_mm, enclosure_place_xy,
-                           inner_mm, inner_to_tray, layout, panel_features, tray_height_mm)
+from ..electronics import (ENCODER_POCKET_FLOOR_MM, TRAY_Z_WORLD_MM, VENT_SLOT_MM, encoder_seat_mm, enclosure_outer_mm,
+                           enclosure_place_xy, inner_mm, inner_to_tray, layout, panel_features, tray_height_mm)
 from ..specs import AS5600Spec, EnclosureParams, MotorSpec, encoder_bridge_holes
 from .base import BRIDGE_ARM_W_MM
 from .common import CLEAR, INSERT, SELF_TAP
@@ -23,7 +23,7 @@ __all__ = ["encoder_bridge", "magnet_holder", "as5600_location", "magnet_locatio
 _BOTTOM = (Align.CENTER, Align.CENTER, Align.MIN)
 
 # encoder bridge
-POCKET_FLOOR_MM = 2.0          # cross-bar material under the board
+POCKET_FLOOR_MM = ENCODER_POCKET_FLOOR_MM
 POCKET_CLEAR_MM = 0.2          # board pocket, each side
 POCKET_RIM_MM = 3.0
 BAR_T_MM = 5.0                 # cross bar between the arms (outside the board pocket)

@@ -166,10 +166,15 @@ Cột "Chịu lực" cho biết lực chính đi theo hướng nào so với l�
 | `elbow_lever` | 1 | ASA | forearm | xy | (0, 90, 0) |
 | `elbow_pulley` | 1 | ASA | elbow_drive | xy | (0, 90, 0) |
 | `elbow_crank` | 1 | ASA | elbow_drive | xy | (0, 90, 0) |
-| `belt_clamp` | 6 | ASA | turret | xy | (0, 0, 0) |
-| `rod_end` | 6 | PETG | rod_elbow | xy | (0, 0, 0) |
+| `belt_clamp` | 6 | ASA | turret, upper_arm, elbow_drive | xy | (0, 0, 0) |
+| `rod_end` | 6 | PETG | rod_elbow, rod_level1, rod_level2 | xy | (0, 0, 0) |
 | `elbow_triangle` | 1 | ASA | elbow_triangle | xy | (0, -90, 0) |
 | `wrist_plate` | 1 | ASA | wrist | xy | (0, 0, 0) |
+| `shaft_spacer_16_10` | 1 | ASA | turret | xy | (0, 0, 0) |
+| `shaft_spacer_1_00` | 8 | ASA | turret, upper_arm, forearm | xy | (0, 0, 0) |
+| `shaft_spacer_5_10` | 1 | ASA | turret | xy | (0, 0, 0) |
+| `shaft_spacer_10_25` | 2 | ASA | upper_arm, forearm | xy | (0, 0, 0) |
+| `pin_spacer` | 6 | ASA | rod_elbow, rod_level1, rod_level2 | xy | (0, 0, 0) |
 | `rod_jig` | 1 | ASA | — | xy | (0, 0, 0) |
 | `gripper_housing` | 1 | ASA | wrist | xy | (180, 0, 0) |
 | `pinion` | 1 | ASA | wrist | xy | (0, 0, 0) |
@@ -185,6 +190,10 @@ Cột "Chịu lực" cho biết lực chính đi theo hướng nào so với l�
 `rod_jig` là đồ gá dán ống thanh nối, không lắp lên tay. `enclosure_tray` và `enclosure_lid` là hộp điện, đặt trên bàn
 sau robot (mục 9). Mỗi motor có một bộ `encoder_bridge` + `magnet_holder`. Trong `hardware/stl/` còn có 6 coupon in thử (mục 5).
 
+Các vòng đệm trục `shaft_spacer_<dài>` (Ø12/Ø8,2; tên là chiều dài, ví dụ `shaft_spacer_10_25` dài 10,25 mm) và
+`pin_spacer` (Ø8/Ø5,3, dày 1,5 mm) chỉ tì lên vòng trong của vòng bi. Chiều dài được tính từ vị trí ổ 608 trong CAD,
+xem thứ tự lắp ở mục 7, bước 6–8.
+
 ### Linh kiện mua và vật tư
 
 | Hạng mục | SL | Quy cách | Ghi chú |
@@ -192,10 +201,12 @@ sau robot (mục 9). Mỗi motor có một bộ `encoder_bridge` + `magnet_holde
 | stepper_motor | 3 | Vexta CO81H-9212P, 0.9°/bước, mặt bích 56.4 mm | đế, vai (tháp trái), khuỷu (tháp phải); 1115.0 g/cái |
 | bearing_608 | 13 | 608ZZ 8×22×7 | 12.0 g/cái |
 | bearing_625 | 6 | 625ZZ 5×16×5 | trong đầu thanh nối; 5.0 g/cái |
+| rod_pin_screw | 6 | Vít M5×12 ISO 7380 lục giác đầu dù (đầu cao 2.75 mm, Ø9.5) | chốt thanh nối C, R, P1, Q1, Q2, W2; không thay bằng vít đầu trụ (đầu cao 5 mm sẽ chạm khâu dưới); 3.5 g/cái |
 | bearing_6010 | 2 | 6010-2RS 50×80×16 | ổ mâm xoay; 240.0 g/cái |
 | shaft_shoulder | 1 | Thép Ø8 h6, dài 162 mm | trục khớp; 63.9 g/cái |
-| shaft_elbow | 1 | Thép Ø8 h6, dài 105 mm | trục khớp; 41.4 g/cái |
-| shaft_wrist | 1 | Thép Ø8 h6, dài 57 mm | trục khớp; 22.5 g/cái |
+| shaft_elbow | 1 | Nhôm 6061 Ø8 (thanh kéo), dài 125 mm | trục khớp, đứng yên với vòng trong 608; kẹp cụm bằng 2 vòng chặn; 16.9 g/cái |
+| shaft_wrist | 1 | Nhôm 6061 Ø8 (thanh kéo), dài 77 mm | trục khớp, đứng yên với vòng trong 608; kẹp cụm bằng 2 vòng chặn; 10.5 g/cái |
+| shaft_collar | 4 | Vòng chặn trục Ø8 bằng nhôm (shaft collar) OD16×9, vít trí M4 | 2 đầu trục khuỷu và trục cổ tay, sau vòng đệm 1 mm; 3.7 g/cái |
 | rod_tube | 3 | Ống nhôm 8×1, cắt 292 mm | dán vào 2 đầu thanh bằng rod_jig; 17.3 g/cái |
 | pulley_20T | 2 | Puly GT2 20T lỗ 6.35, bản 10 mm | 4.4 g/cái |
 | pulley_30T | 1 | Puly GT2 30T lỗ 6.35, bản 10 mm | 11.2 g/cái |
@@ -208,7 +219,7 @@ sau robot (mục 9). Mỗi motor có một bộ `encoder_bridge` + `magnet_holde
 | tán cấy M6 cho gỗ | 8 | M6, loại vặn vào ván ép 18 mm | trong ván ép |
 | vít M4 | 27 | M4 lục giác chìm, dài 12–30 mm theo bề dày | vòng kẹp 6, tấm ép hub 4, chân tháp/giá 12, kệ motor đế 4, vít căng đai 1 |
 | tán cấy nhiệt M4 | 17 | M4 heat-set, Ø5.6 | mâm xoay, nắp đế, kệ motor |
-| vít M5 | 18 | M5 lục giác chìm | 4 vít mỗi motor + 6 chốt thanh nối |
+| vít M5 | 12 | M5 lục giác chìm | 4 vít mỗi motor (chốt thanh nối: rod_pin_screw) |
 | tán cấy nhiệt M5 | 6 | M5 heat-set, Ø6.4 | chốt C, R, P1, Q1, Q2, W2 |
 | vít M3 | 21 | M3 lục giác chìm, dài 8–20 mm | bắt puly 230T, cần khuỷu, gripper, giá công tắc hành trình |
 | tán cấy nhiệt M3 | 17 | M3 heat-set, Ø4.2 | hub khâu trên, tay quay, khâu dưới, cầu cổ tay, nắp đế |
@@ -222,7 +233,11 @@ Linh kiện điện (nguồn, driver, ESP32, quạt, ổ IEC, dây…) và vít 
 `hardware/bom.csv` và được tóm tắt ở mục 9.
 
 Đai, vít và tán cấy không được dựng thành khối trong CAD, chỉ có trong BOM. Riêng đầu 6 vít chốt thanh nối
-(`rod_pin_screw`) có dựng khối, vì chúng nhô khỏi mặt phẳng thanh nối và quét sát khâu dưới khi β quay.
+(`rod_pin_screw`) có dựng khối, vì chúng nhô khỏi mặt phẳng thanh nối và quét sát khâu dưới khi β quay. Vòng đệm
+trục, vòng đệm chốt và vòng chặn trục (`shaft_collar`) cũng có dựng khối, nên kiểm tra va chạm thấy được chúng.
+
+Trục khuỷu và trục cổ tay dùng **nhôm** Ø8, vòng chặn trục cũng bằng nhôm. Lý do là mô-men motor vai: với trục và
+vòng chặn bằng thép, PETG ô 57 cần 0,420 N·m, vượt ngưỡng 0,400. Trục vai nằm trên mâm xoay nên vẫn dùng thép.
 - Đai trong ảnh render chỉ để minh họa và được vẽ thành vòng kín.
 - Đai thật là đai hở, kẹp hai đầu trên puly bị động bằng `belt_clamp`.
 - Chiều dài đai trong BOM đã cộng thêm 30 mm mỗi đầu để kẹp và căng.
@@ -230,7 +245,11 @@ Linh kiện điện (nguồn, driver, ESP32, quạt, ổ IEC, dây…) và vít 
 ## 4. Đo trước khi in
 
 Kích thước mặc định lấy từ datasheet và trang bán hàng, nên **phải đo linh kiện thật**. Sửa số trong `robotarm/specs.py`,
-rồi chạy `python -m robotarm.cad.export --hardware hardware --viewer build/arm/viewer` để xuất lại.
+rồi làm 2 bước:
+1. Chạy test: `.venv/bin/python -m pytest tests -m "not slow" -q`, rồi `.venv/bin/python -m pytest tests/arm/cad -m slow -q`.
+   Mọi test phải đạt. Test nào trượt thì nó chỉ ra chi tiết nào không còn vừa với số mới.
+2. Xuất lại: `python -m robotarm.cad.export --hardware hardware --viewer build/arm/viewer`. Trước khi ghi file, lệnh này tự
+   kiểm tra encoder đế và va chạm của các chi tiết encoder. Nếu không đạt, nó in lý do và **không ghi gì cả**.
 
 | Linh kiện | Cần đo | Mặc định | Ảnh hưởng tới |
 |---|---|---|---|
@@ -280,6 +299,7 @@ Nên in coupon bằng đúng vật liệu và thông số sẽ dùng cho chi ti�
 - **Tán cấy nhiệt:**
   - Lỗ M3 Ø4,2, lỗ M4 Ø5,6, lỗ M5 Ø6,4.
   - Lỗ M4 trên mặt đế và mâm xoay là lỗ tịt sâu 8 mm, nên **chọn tán cấy M4 dài ≤ 8 mm**.
+- **Vòng đệm** `shaft_spacer_*` và `pin_spacer`: in 100% infill để không bị nén lún khi siết cụm trục.
 - **Càng servo:** cắt ngắn còn **≤ 15 mm** để lọt hốc trong `pinion`.
   - Servo quay 143° cho hết hành trình mở 0–50 mm, nằm trong 180° của MG90S.
 
@@ -301,18 +321,26 @@ Nên in coupon bằng đúng vật liệu và thông số sẽ dùng cho chi ti�
    - Bắt motor vai vào tháp trái, motor khuỷu vào tháp phải. Mỗi motor có puly 20T, lỗ oval cho phép dịch ±6 mm để căng đai.
    - Motor tay được xoay 30° quanh trục của nó cho thẳng với khe căng đai. Lắp đúng theo lỗ trên tháp.
    - Gắn 2 `arm_endstop_mount` và công tắc.
-6. **Trục vai và các hub.**
-   - Luồn trục thép Ø8 qua tháp trái → `level_bracket` → hub khâu trên + `shoulder_pulley` → hub `elbow_crank` +
-     `elbow_pulley` → tháp phải. Mỗi hub chạy trên 2 vòng bi 608.
+6. **Trục vai và các hub.** Các ổ 608 đều mở ra phía ngoài, vai ổ ở phía trong. Vòng đệm ép vòng trong của ổ vào
+   trong, nên mỗi thân bị kẹp giữa 2 ổ ngoài cùng của nó và không trượt dọc trục được.
+   - Luồn trục thép Ø8, từ trái sang phải: tháp trái → `shaft_spacer_16_10` (đi qua lỗ Ø14 của `shoulder_pulley`) →
+     hub khâu trên (2 ổ 608) → `shaft_spacer_1_00` → `level_bracket` → `shaft_spacer_1_00` → hub `elbow_crank` +
+     `elbow_pulley` (2 ổ 608) → `shaft_spacer_5_10` → tháp phải.
    - Khóa trục bằng 2 vít trí M3.
 7. **Khâu tay.**
-   - Bắt `upper_arm`, rồi nối `forearm` ở khuỷu qua trục Ø8 và `elbow_triangle`.
-   - Bắt `elbow_lever` vào hub khuỷu (vít M3).
-   - Bắt `wrist_plate` vào đầu khâu dưới bằng trục cổ tay.
+   - Bắt `elbow_lever` vào hub khuỷu của `forearm` (vít M3).
+   - **Khuỷu**, luồn trục nhôm Ø8 (`shaft_elbow`) từ trái sang phải: `shaft_collar` → `shaft_spacer_1_00` → đầu E
+     của `upper_arm` (2 ổ 608) → `shaft_spacer_1_00` → `elbow_triangle` (608) → `shaft_spacer_10_25` → `forearm` +
+     `elbow_lever` (2 ổ 608) → `shaft_spacer_1_00` → `shaft_collar`.
+   - **Cổ tay**, luồn trục nhôm Ø8 (`shaft_wrist`): `shaft_collar` → `shaft_spacer_1_00` → má trái `wrist_plate` (608)
+     → `shaft_spacer_10_25` → đầu W của `forearm` (2 ổ 608) → `shaft_spacer_1_00` → má phải `wrist_plate` (608) →
+     `shaft_spacer_1_00` → `shaft_collar`.
+   - Ép 2 vòng chặn vào cho cụm hết rơ dọc trục, nhưng các khớp vẫn quay nhẹ tay, rồi siết vít trí M4.
 8. **Thanh nối.**
    - Dán ống nhôm vào 2 `rod_end` trên `rod_jig`, sao cho 2 tâm chốt cách đúng 320 mm. Làm 3 thanh.
    - Lắp vòng bi 625 vào đầu thanh, rồi bắt các chốt bằng vít M5×12 đầu dù (ISO 7380, đầu cao 2,75 mm). Không thay
      bằng vít đầu trụ: đầu cao 5 mm sẽ chạm khâu dưới trước khi β về tới công tắc hành trình.
+   - Mỗi chốt có một `pin_spacer` (1,5 mm) nằm giữa vòng trong 625 và tấm được bắt chốt.
      - C–R: thanh kéo khuỷu.
      - P1–Q1: hình bình hành thứ nhất.
      - Q2–W2: hình bình hành thứ hai.
@@ -529,13 +557,16 @@ cách tính từ mặt bích motor như sau:
 | Lưng bo, cũng là đáy hốc của giá | 98,1 |
 | Đáy giá | 100,1 |
 
-- **Motor đế** quay trục lên, nên encoder nằm dưới motor, trong lòng đế. Đáy giá 100,1 mm vẫn nằm trong khoảng 76 + 25 =
-  101 mm chừa sẵn dưới motor.
+- **Motor đế** quay trục lên, nên encoder nằm dưới motor, trong lòng đế. Chiều cao đế tự tính theo `MotorSpec`: đáy giá
+  luôn cách mặt bích đáy ≥ 2 mm. Với motor mặc định, đáy giá ở 100,1 mm dưới mặt gá motor, đế giữ chiều cao tối thiểu
+  115 mm. Nếu motor thật có thân hoặc trục sau dài hơn, đế tự cao lên. Ví dụ thân 81 mm + trục sau 20 mm thì đế cao
+  122,1 mm. Khi đó phải in lại các chi tiết đế và mâm xoay.
 - **Motor vai và khuỷu** nằm ngoài tháp, nên encoder chĩa ra hai bên. Bán kính quét của mâm xoay tăng lên 215 mm, cộng
   20 mm dự trữ vẫn ≤ 240 mm khoảng trống phía sau.
 
 **Lắp:**
-1. **Đo trục sau** (đường kính và độ dài) rồi sửa `MotorSpec` nếu khác 8 / 15 mm. Sau đó xuất lại STL (mục 5).
+1. **Đo trục sau** (đường kính và độ dài) rồi sửa `MotorSpec` nếu khác 8 / 15 mm. Sau đó chạy test và xuất lại STL
+   (mục 4).
 2. **Lắp nam châm vào holder.** Ấn nam châm vào hốc dưới của `magnet_holder`, nhỏ một giọt keo 502. Nam châm từ hóa
    theo đường kính nên lật mặt nào cũng được.
 3. **Lắp holder lên trục sau.** Đẩy holder vào trục tới khi đầu trục chạm nam châm, rồi siết vít trí M3.
@@ -596,7 +627,7 @@ Cách đọc các cột:
 | Ô (mm) | Phương án | Camera | Thấy đủ (%) | px/ô nhỏ nhất | Xiên lớn nhất (°) | Bóng vua (ô) | Vị trí bị tay che | Khe hở với tay (mm) | Thêm lên tay (kg) | Kết cấu ASA + PETG | Hiệu chuẩn |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 57 | A · Giá đứng rời trên bàn cờ | webcam 1080p (C920-class) | 100.0 | 91.2 | 18.4 | 0.55 | không | 39.7 | 0.000 | Đạt | một lần |
-| 57 | B · Cột trên mâm xoay | webcam 1080p (C920-class) | 93.6 | 70.7 | 44.7 | 1.65 | 24 | 31.3 | 0.000 | Đạt | theo góc yaw |
+| 57 | B · Cột trên mâm xoay | webcam 1080p (C920-class) | 93.6 | 70.7 | 44.7 | 1.65 | 26 | 31.3 | 0.000 | Đạt | theo góc yaw |
 | 57 | C · Bo camera trên cổ tay | USB board camera 1080p 38x38 | 100.0 | 118.4 | 23.1 | 0.71 | 48 | 33.0 | 0.025 | Đạt | theo tư thế (FK) |
 | 57 | C′ · Webcam trên cổ tay | webcam 1080p (C920-class) | 100.0 | 117.5 | 23.1 | 0.71 | 48 | 33.0 | 0.162 | Trượt | theo tư thế (FK) |
 | 50 | A · Giá đứng rời trên bàn cờ | webcam 1080p (C920-class) | 100.0 | 80.0 | 16.2 | 0.55 | không | 39.7 | 0.000 | Đạt | một lần |
@@ -618,7 +649,7 @@ Camera cổ tay hết bị đầu gắp che khi đưa ra trước cổ tay (ô 5
   - Cột đứng ngoài tầm với, cách cánh tay ít nhất 39,7 mm khi quét mọi tư thế.
 - **B: không nên dùng.**
   - Camera thấp và lệch bên nên nhìn rất xiên (≈45°). Vua che kín hơn một ô phía sau nó (bóng 1,65).
-  - Ngay cả lúc tay ở tư thế nghỉ, cánh tay vẫn che 24–30 vị trí.
+  - Ngay cả lúc tay ở tư thế nghỉ, cánh tay vẫn che 26–30 vị trí.
   - Một phần chỗ để quân nằm ngoài khung hình.
   - Hiệu chuẩn phải làm theo từng góc yaw.
 - **C: nét nhất (118 px/ô) nhưng có ba điểm trừ.**

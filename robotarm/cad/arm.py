@@ -2,7 +2,7 @@
 +Y along the link, X along the joint axis (= turret x). Every part lives in its own x-plane (layout.arm_planes).
 
 Bearings: every 608 seat opens outward with its shoulder inward; the Ø8 shafts carry spacers that push the inner
-races inward, so each rotating body is held between its outermost bearings.
+races inward, so each rotating body is held between its outermost bearings (stacks: assembly.shaft_stacks).
   S: shoulder_pulley + upper_arm (2 x 608 in the upper-arm hub); elbow_crank (608) + elbow_pulley (608).
   E: upper_arm (2 x 608); elbow_triangle (608); forearm (608) + elbow_lever (608).
   W: forearm (2 x 608); wrist_plate cheeks (608 each).
