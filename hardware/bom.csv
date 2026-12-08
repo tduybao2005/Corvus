@@ -19,6 +19,11 @@ belt_clamp,6,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (x
 rod_end,6,"in PETG, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm rod_elbow
 elbow_triangle,1,"in ASA, xoay (0.0, -90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm elbow_triangle
 wrist_plate,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+shaft_spacer_16_10,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","vòng đệm trục Ø12/Ø8.2 dài 16.1 mm, chỉ tì vòng trong 608; trục vai"
+shaft_spacer_1_00,8,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","vòng đệm trục Ø12/Ø8.2 dài 1 mm, chỉ tì vòng trong 608; trục vai, khuỷu, cổ tay"
+shaft_spacer_5_10,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","vòng đệm trục Ø12/Ø8.2 dài 5.1 mm, chỉ tì vòng trong 608; trục vai"
+shaft_spacer_10_25,2,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","vòng đệm trục Ø12/Ø8.2 dài 10.25 mm, chỉ tì vòng trong 608; trục khuỷu, cổ tay"
+pin_spacer,6,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","vòng đệm chốt thanh nối Ø8/Ø5.3 dày 1.5 mm, giữa vòng trong 625 và tấm được bắt chốt"
 rod_jig,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","đồ gá dán ống thanh nối, không lắp lên tay"
 gripper_housing,1,"in ASA, xoay (180.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
 pinion,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
@@ -33,10 +38,12 @@ enclosure_lid,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in
 stepper_motor,3,"Vexta CO81H-9212P, 0.9°/bước, mặt bích 56.4 mm","đế, vai (tháp trái), khuỷu (tháp phải); 1115.0 g/cái"
 bearing_608,13,608ZZ 8×22×7,12.0 g/cái
 bearing_625,6,625ZZ 5×16×5,trong đầu thanh nối; 5.0 g/cái
+rod_pin_screw,6,"Vít M5×12 ISO 7380 lục giác đầu dù (đầu cao 2.75 mm, Ø9.5)","chốt thanh nối C, R, P1, Q1, Q2, W2; không thay bằng vít đầu trụ (đầu cao 5 mm sẽ chạm khâu dưới); 3.5 g/cái"
 bearing_6010,2,6010-2RS 50×80×16,ổ mâm xoay; 240.0 g/cái
 shaft_shoulder,1,"Thép Ø8 h6, dài 162 mm",trục khớp; 63.9 g/cái
-shaft_elbow,1,"Thép Ø8 h6, dài 105 mm",trục khớp; 41.4 g/cái
-shaft_wrist,1,"Thép Ø8 h6, dài 57 mm",trục khớp; 22.5 g/cái
+shaft_elbow,1,"Nhôm 6061 Ø8 (thanh kéo), dài 125 mm","trục khớp, đứng yên với vòng trong 608; kẹp cụm bằng 2 vòng chặn; 16.9 g/cái"
+shaft_wrist,1,"Nhôm 6061 Ø8 (thanh kéo), dài 77 mm","trục khớp, đứng yên với vòng trong 608; kẹp cụm bằng 2 vòng chặn; 10.5 g/cái"
+shaft_collar,4,"Vòng chặn trục Ø8 bằng nhôm (shaft collar) OD16×9, vít trí M4","2 đầu trục khuỷu và trục cổ tay, sau vòng đệm 1 mm; 3.7 g/cái"
 rod_tube,3,"Ống nhôm 8×1, cắt 292 mm",dán vào 2 đầu thanh bằng rod_jig; 17.3 g/cái
 pulley_20T,2,"Puly GT2 20T lỗ 6.35, bản 10 mm",4.4 g/cái
 pulley_30T,1,"Puly GT2 30T lỗ 6.35, bản 10 mm",11.2 g/cái
@@ -49,7 +56,7 @@ bulong M6,8,M6×30 lục giác chìm,bắt mặt bích đế xuống ván ép
 tán cấy M6 cho gỗ,8,"M6, loại vặn vào ván ép 18 mm",trong ván ép
 vít M4,27,"M4 lục giác chìm, dài 12–30 mm theo bề dày","vòng kẹp 6, tấm ép hub 4, chân tháp/giá 12, kệ motor đế 4, vít căng đai 1"
 tán cấy nhiệt M4,17,"M4 heat-set, Ø5.6","mâm xoay, nắp đế, kệ motor"
-vít M5,18,M5 lục giác chìm,4 vít mỗi motor + 6 chốt thanh nối
+vít M5,12,M5 lục giác chìm,4 vít mỗi motor (chốt thanh nối: rod_pin_screw)
 tán cấy nhiệt M5,6,"M5 heat-set, Ø6.4","chốt C, R, P1, Q1, Q2, W2"
 vít M3,21,"M3 lục giác chìm, dài 8–20 mm","bắt puly 230T, cần khuỷu, gripper, giá công tắc hành trình"
 tán cấy nhiệt M3,17,"M3 heat-set, Ø4.2","hub khâu trên, tay quay, khâu dưới, cầu cổ tay, nắp đế"

@@ -49,7 +49,7 @@ TURRET_CAM_Z_MM = 650.0
 # C: on the wrist, looking straight down
 WRIST_CAM_LOCAL_MM = (0.0, 110.0, 20.0)
 WRIST_CAM_MAX_FWD_MM = 160.0
-WRIST_BRACKET_FROM_MM = (0.0, 98.0, -36.0)   # bracket foot: front-top edge of the gripper housing (WRIST_BOXES)
+WRIST_BRACKET_FROM_MM = (0.0, 98.0, -36.0)   # bracket foot: front-top edge of the gripper housing (wrist_boxes)
 WRIST_BRACKET_R_MM = 6.0
 
 # Moving-arm envelope
@@ -59,15 +59,20 @@ HUB_R_MM = 24.0                           # axle stacks: elbow (link bosses, lev
 PIN_ARM_R_MM = 16.0                       # triangle / wrist cheek: hull of the 608 hub (r 16) and a pin boss
 ROD_END_R_MM = 11.0                       # rod end round the 625
 WRIST_CAPSULE_R_MAX_MM = 12.0
-# Wrist-group boxes (lo, hi) in the wrist frame, from the CAD at the pre-open width (44 mm). The fingers are
-# generated from GripperParams; test_camera_envelope pins these against the CAD.
-WRIST_BOXES: tuple[tuple[str, Vec, Vec], ...] = (
-    ("wrist_cheek_left", (-14.9, -16.0, -36.0), (-7.9, 70.0, 42.2)),
-    ("wrist_cheek_right", (34.1, -16.0, -36.0), (42.1, 70.0, 16.0)),
-    ("wrist_bridge", (-14.9, 0.0, -36.0), (42.1, 70.0, -30.0)),
-    ("gripper_housing", (-43.0, 18.0, -63.0), (43.0, 102.0, -36.0)),
-    ("servo", (-21.8, 70.9, -36.0), (10.8, 83.1, -13.5)),
-)
+# Wrist-group boxes (lo, hi) in the wrist frame, from the CAD at the pre-open width (44 mm). Cheek x-extents follow
+# arm_planes() (left cheek in the fixed plane, right cheek from the rod_elbow plane to the crank plane, as
+# wrist_plate builds them); y/z and the gripper boxes are CAD extents. test_camera_envelope pins these against the CAD.
+def wrist_boxes(pl: dict[str, tuple[float, float]] | None = None) -> tuple[tuple[str, Vec, Vec], ...]:
+    pl = pl or arm_planes()
+    xl0, xl1 = pl["fixed"]
+    xr0, xr1 = pl["rod_elbow"][0], pl["crank"][0]
+    return (
+        ("wrist_cheek_left", (xl0, -16.0, -36.0), (xl1, 70.0, 42.2)),
+        ("wrist_cheek_right", (xr0, -16.0, -36.0), (xr1, 70.0, 16.0)),
+        ("wrist_bridge", (xl0, 0.0, -36.0), (xr1, 70.0, -30.0)),
+        ("gripper_housing", (-43.0, 18.0, -63.0), (43.0, 102.0, -36.0)),
+        ("servo", (-21.8, 70.9, -36.0), (10.8, 83.1, -13.5)),
+    )
 
 
 def _sub(a, b):
@@ -200,7 +205,7 @@ def local_capsules(geo: ArmGeometry = ArmGeometry(), gp: GripperParams = Gripper
     for group, x in (("rod_elbow", xc("rod_elbow")), ("rod_level1", xc("level_rods")),
                      ("rod_level2", xc("level_rods"))):
         caps.append((group, group, ((x, 0.0, 0.0), (x, geo.L2 if group != "rod_level2" else geo.L3, 0.0), r_rod)))
-    for name, lo, hi in WRIST_BOXES:
+    for name, lo, hi in wrist_boxes(pl):
         caps += [("wrist", n, c) for n, c in box_capsules(name, lo, hi)]
     # fingers + pads at the pre-open width, TCP = pad centre
     tcp_y, tcp_z = geo.tool_fwd, -geo.tool_drop

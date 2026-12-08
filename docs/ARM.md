@@ -379,10 +379,10 @@ Ngưỡng phải đạt:
 <!-- report:start -->
 | Vật liệu | Ô (mm) | Võng (mm) | f đứng (Hz) | f ngang (Hz) | Mô-men motor (N·m) | Ứng suất (MPa) | Cho phép (MPa) | Nghiêng đế (°) | Kết quả |
 |---|---|---|---|---|---|---|---|---|---|
-| ASA | 50 | 1.39 | 14.83 | 6.03 | 0.33 | 0.94 | 7.50 | 0.010 | PASS |
-| ASA | 57 | 1.51 | 14.24 | 6.01 | 0.35 | 1.00 | 7.50 | 0.011 | PASS |
-| PETG | 50 | 1.64 | 13.63 | 5.42 | 0.36 | 1.03 | 6.80 | 0.011 | PASS |
-| PETG | 57 | 1.77 | 13.12 | 5.41 | 0.38 | 1.10 | 6.80 | 0.012 | PASS |
+| ASA | 50 | 1.38 | 14.84 | 6.03 | 0.33 | 0.94 | 7.50 | 0.010 | PASS |
+| ASA | 57 | 1.50 | 14.24 | 6.01 | 0.35 | 1.00 | 7.50 | 0.011 | PASS |
+| PETG | 50 | 1.62 | 13.63 | 5.42 | 0.36 | 1.03 | 6.80 | 0.011 | PASS |
+| PETG | 57 | 1.75 | 13.12 | 5.41 | 0.38 | 1.10 | 6.80 | 0.012 | PASS |
 <!-- report:end -->
 
 Lệnh tạo lại bảng: `python -m robotarm.report --markdown --mass-json hardware/mass.json`
@@ -656,10 +656,10 @@ Camera cổ tay hết bị đầu gắp che khi đưa ra trước cổ tay (ô 5
   - Ở vị trí hiện tại (110 mm trước cổ tay), đầu gắp che 42–48 vị trí. Phải đưa camera ra 130 mm mới hết bị che.
   - Mỗi lần chụp, tay phải lên tư thế quét. Vị trí camera tính từ góc khớp (FK), nên độ võng của tay đi thẳng vào sai
     số hiệu chuẩn.
-  - Thêm 25 g ở đầu tay làm biên kết cấu còn rất mỏng. Với PETG ô 57: f ngang 5,27 Hz (ngưỡng ≥ 5), mô-men motor
-    0,396 N·m (ngưỡng ≤ 0,4).
+  - Thêm 25 g ở đầu tay làm biên kết cấu còn rất mỏng. Với PETG ô 57: f ngang 5,28 Hz (ngưỡng ≥ 5), mô-men motor
+    0,395 N·m (ngưỡng ≤ 0,4).
 - **C′: loại.** Webcam 162 g ở cổ tay làm trượt ngưỡng kết cấu. Với PETG ô 57: f ngang 4,70 Hz < 5, mô-men motor
-  0,457 N·m > 0,4, độ võng 2,24 mm > 2,0.
+  0,456 N·m > 0,4, độ võng 2,22 mm > 2,0.
 
 Đây mới là mô phỏng. Giá camera thật, theo phương án bạn chọn, sẽ được thiết kế trong plan sau.
 
