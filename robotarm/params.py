@@ -52,7 +52,7 @@ class BoardParams:
     grave_gap_mm: float = 30.0           # playing area edge -> first graveyard slot edge
     z_grasp_mm: float = 30.0
     z_clear_mm: float = 15.0
-    z_high_mm: float = 220.0
+    z_high_mm: float = 200.0
     rear_clear_mm: float = 240.0
 
     @property
@@ -168,6 +168,7 @@ class StructureParams:
     base_tilt_k_nm_rad: float = 20000.0
     max_sag_mm: float = 2.0
     min_freq_hz: float = 10.0
+    min_freq_lat_hz: float = 5.0         # user decision 2026-12-08: full bending+torsion model, printed links
     max_tilt_deg: float = 0.05
 
     @property

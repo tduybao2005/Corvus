@@ -26,7 +26,8 @@ def test_bundle_contents(out):
     assert b["park"] == pytest.approx(list(park().__dict__.values()))
     kinds = {s.get("error") for s in b["samples"] if "target" in s}
     assert {None, "reach", "gamma", "yaw"} <= kinds
-    assert b["budgets"] == {"max_sag_mm": 2.0, "min_freq_hz": 10.0, "motor_limit_nm": 0.4, "max_tilt_deg": 0.05}
+    assert b["budgets"] == {"max_sag_mm": 2.0, "min_freq_hz": 10.0, "min_freq_lat_hz": 5.0, "motor_limit_nm": 0.4,
+                            "max_tilt_deg": 0.05}
     s = next(s for s in b["samples"] if "joints" in s and "groups" in s)
     assert s["tcp"] == pytest.approx(list(fk(type(park())(*s["joints"]))))
 

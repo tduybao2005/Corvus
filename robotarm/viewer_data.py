@@ -87,7 +87,8 @@ def viewer_bundle(board: BoardParams = BoardParams(), geo: ArmGeometry = ArmGeom
         "groups": list(GROUPS), "park": [pk.yaw, pk.alpha, pk.beta], "park_tcp": list(PARK_TCP),
         "default_variant": f"{board.square_mm:g}{board.robot_side}",
         "variants": variants, "cameras": cameras, "samples": samples,
-        "budgets": {"max_sag_mm": sp.max_sag_mm, "min_freq_hz": sp.min_freq_hz, "motor_limit_nm": sp.motor_limit_nm,
+        "budgets": {"max_sag_mm": sp.max_sag_mm, "min_freq_hz": sp.min_freq_hz, "min_freq_lat_hz": sp.min_freq_lat_hz,
+                    "motor_limit_nm": sp.motor_limit_nm,
                     "max_tilt_deg": sp.max_tilt_deg},
     }
 

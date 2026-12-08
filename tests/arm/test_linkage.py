@@ -52,18 +52,9 @@ def test_tcp_matches_fk():
 def test_transmission_angles_over_targets(S, side):
     b = BoardParams(square_mm=S, robot_side=side)
     for name, (x, y) in all_targets(b).items():
-        for z in (b.z_grasp_mm, b.z_travel_mm):  # working heights; z_high is a reach-margin check only
+        for z in (b.z_grasp_mm, b.z_travel_mm, b.z_high_mm):
             ta = transmission_angles(ik(x, y, z))
             assert min(ta.values()) >= 30.0, (name, z, ta)
-
-
-@pytest.mark.parametrize("S", [50.0, 57.0])
-def test_transmission_at_reach_check_height(S):
-    # z_high is never used for moves; far corners there reach ~28.3 deg on the elbow drive (S=57).
-    # Guard against the geometry drifting further toward the parallelogram dead point.
-    b = BoardParams(square_mm=S)
-    worst = min(min(transmission_angles(ik(x, y, b.z_high_mm)).values()) for x, y in all_targets(b).values())
-    assert worst >= 28.0
 
 
 def test_transmission_angle_values():

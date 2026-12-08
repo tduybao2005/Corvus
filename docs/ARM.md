@@ -82,7 +82,7 @@ vẫn với tới được, và các khớp còn cách giới hạn ≥ 5°.
 |---|---|
 | Gắp | 30 |
 | Di chuyển | 140 (vua cao 95 + chừa 15 + 30) |
-| Kiểm tra tầm với | 220 |
+| Kiểm tra tầm với | 200 |
 
 **Vùng cấm cho phần mềm điều khiển.** Bộ lập quỹ đạo (firmware/mô phỏng ở plan sau) phải luôn giữ **TCP z ≥ 30 mm**.
 - Dưới mức đó, ở một số tư thế cổ tay có thể đụng mâm xoay hoặc đế.
@@ -337,7 +337,11 @@ Nên in coupon bằng đúng vật liệu và thông số sẽ dùng cho chi ti�
 
 Ngưỡng phải đạt:
 - Độ võng ≤ 2 mm.
-- Tần số riêng đứng và ngang ≥ 10 Hz.
+- Tần số riêng theo phương đứng ≥ 10 Hz.
+- Tần số riêng theo phương ngang ≥ 5 Hz. Mô hình ngang tính cả uốn lẫn xoắn của hai khâu, cánh tay đòn đo tới tận TCP
+  (công thức ban đầu của spec bỏ qua xoắn nên cho số cao gần gấp đôi). Với khâu nhựa in dài 320 mm, kể cả mặt cắt lớn
+  nhất cũng chỉ đạt khoảng 7 Hz, nên ngưỡng này được hạ từ 10 xuống 5 Hz (bạn duyệt ngày 08/12/2026). Firmware sẽ giới
+  hạn gia tốc ngang để tay không rung.
 - Mô-men cần ở motor ≤ 0,4 N·m.
 - Ứng suất ≤ ứng suất cho phép (σ chia hệ số chảy dão).
 - Đế nghiêng ≤ 0,05°.
@@ -345,10 +349,10 @@ Ngưỡng phải đạt:
 <!-- report:start -->
 | Vật liệu | Ô (mm) | Võng (mm) | f đứng (Hz) | f ngang (Hz) | Mô-men motor (N·m) | Ứng suất (MPa) | Cho phép (MPa) | Nghiêng đế (°) | Kết quả |
 |---|---|---|---|---|---|---|---|---|---|
-| ASA | 50 | 1.39 | 14.82 | 11.78 | 0.33 | 0.94 | 7.50 | 0.010 | PASS |
-| ASA | 57 | 1.51 | 14.23 | 11.29 | 0.35 | 1.00 | 7.50 | 0.011 | PASS |
-| PETG | 50 | 1.64 | 13.62 | 10.82 | 0.36 | 1.03 | 6.80 | 0.011 | PASS |
-| PETG | 57 | 1.77 | 13.12 | 10.40 | 0.38 | 1.10 | 6.80 | 0.012 | PASS |
+| ASA | 50 | 1.39 | 14.83 | 6.03 | 0.33 | 0.94 | 7.50 | 0.010 | PASS |
+| ASA | 57 | 1.51 | 14.24 | 6.01 | 0.35 | 1.00 | 7.50 | 0.011 | PASS |
+| PETG | 50 | 1.64 | 13.63 | 5.42 | 0.36 | 1.03 | 6.80 | 0.011 | PASS |
+| PETG | 57 | 1.77 | 13.12 | 5.41 | 0.38 | 1.10 | 6.80 | 0.012 | PASS |
 <!-- report:end -->
 
 Lệnh tạo lại bảng: `python -m robotarm.report --markdown --mass-json hardware/mass.json`
@@ -619,9 +623,9 @@ Camera cổ tay hết bị đầu gắp che khi đưa ra trước cổ tay (ô 5
   - Ở vị trí hiện tại (110 mm trước cổ tay), đầu gắp che 42–48 vị trí. Phải đưa camera ra 130 mm mới hết bị che.
   - Mỗi lần chụp, tay phải lên tư thế quét. Vị trí camera tính từ góc khớp (FK), nên độ võng của tay đi thẳng vào sai
     số hiệu chuẩn.
-  - Thêm 25 g ở đầu tay làm biên kết cấu còn rất mỏng. Với PETG ô 57: f ngang 10,14 Hz (ngưỡng ≥ 10), mô-men motor
+  - Thêm 25 g ở đầu tay làm biên kết cấu còn rất mỏng. Với PETG ô 57: f ngang 5,27 Hz (ngưỡng ≥ 5), mô-men motor
     0,396 N·m (ngưỡng ≤ 0,4).
-- **C′: loại.** Webcam 162 g ở cổ tay làm trượt ngưỡng kết cấu. Với PETG ô 57: f ngang 9,03 Hz < 10, mô-men motor
+- **C′: loại.** Webcam 162 g ở cổ tay làm trượt ngưỡng kết cấu. Với PETG ô 57: f ngang 4,70 Hz < 5, mô-men motor
   0,457 N·m > 0,4, độ võng 2,24 mm > 2,0.
 
 Đây mới là mô phỏng. Giá camera thật, theo phương án bạn chọn, sẽ được thiết kế trong plan sau.

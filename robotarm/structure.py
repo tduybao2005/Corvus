@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from .board import all_targets
 from .kinematics import Joints, ik, tcp_rz
+from .linkage import linkage_points
 from .params import ArmGeometry, BoardParams, Drive, MassModel, Material, StructureParams, gt2_pd
 
 G = 9.81
@@ -18,6 +19,24 @@ def box_I(depth_mm: float, width_mm: float, wall_mm: float) -> float:
     """Second moment of area of a hollow rectangle; depth is along the load direction (mm^4)."""
     d, w, t = depth_mm, width_mm, wall_mm
     return (w * d ** 3 - (w - 2 * t) * (d - 2 * t) ** 3) / 12.0
+
+
+def box_J(depth_mm: float, width_mm: float, wall_mm: float) -> float:
+    """Torsion constant of a thin-walled closed box (Bredt): 4 A_m^2 t / s_m on the wall mid-line (mm^4)."""
+    h, w, t = depth_mm - wall_mm, width_mm - wall_mm, wall_mm
+    return 4 * (h * w) ** 2 * t / (2 * (h + w))
+
+
+def link_lateral_compliance(root: tuple[float, float], angle_deg: float, L_mm: float, tcp: tuple[float, float],
+                            E_mpa: float, I_lat_mm4: float, G_mpa: float, J_mm4: float) -> float:
+    """TCP deflection per newton (mm/N) of a lateral (out-of-plane) force, from one link running from root at
+    angle_deg in the (r, z) arm plane: bending with the lever measured along the link to the TCP, plus torsion
+    by the TCP's offset from the link axis (unit-load method, closed form)."""
+    u = (math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg)))
+    d = (tcp[0] - root[0], tcp[1] - root[1])
+    a = d[0] * u[0] + d[1] * u[1]            # lever at the root, shrinking along the link
+    off = -d[0] * u[1] + d[1] * u[0]         # constant offset of the TCP from the link axis
+    return (a ** 3 - (a - L_mm) ** 3) / 3 / (E_mpa * I_lat_mm4) + off ** 2 * L_mm / (G_mpa * J_mm4)
 
 
 def cantilever_tip(F_N: float, q_N_per_mm: float, L_mm: float, E_mpa: float, I_mm4: float) -> float:
@@ -121,7 +140,13 @@ def analyze_pose(j: Joints, mat: Material, *, board: BoardParams = BoardParams()
            + L2 ** 3 / (3 * E * I_ua) + L3 ** 3 / (3 * E * I_fa) + r_tcp ** 2 / (sp.base_tilt_k_nm_rad * 1000))
     I_ua_lat = box_I(sp.ua_width_mm, sp.ua_depth_mm, sp.wall_mm)
     I_fa_lat = box_I(sp.fa_width_mm, sp.fa_depth_mm, sp.wall_mm)
-    c_l = r_tcp ** 2 / (k_y * 1000) + L2 ** 3 / (3 * E * I_ua_lat) + L3 ** 3 / (3 * E * I_fa_lat)
+    G_mod = E / (2 * (1 + mat.poisson))
+    pts = linkage_points(j, geo)
+    c_l = (r_tcp ** 2 / (k_y * 1000)
+           + link_lateral_compliance(pts["S"], j.alpha, L2, pts["TCP"], E, I_ua_lat, G_mod,
+                                     box_J(sp.ua_depth_mm, sp.ua_width_mm, sp.wall_mm))
+           + link_lateral_compliance(pts["E"], j.beta, L3, pts["TCP"], E, I_fa_lat, G_mod,
+                                     box_J(sp.fa_depth_mm, sp.fa_width_mm, sp.wall_mm)))
 
     ratio_a, ratio_b = drive.ratio("alpha"), drive.ratio("beta")
     return PoseResult(
@@ -155,8 +180,8 @@ class Worst:
             out.append(f"sag {self.sag_mm:.2f} > {sp.max_sag_mm:.2f} mm")
         if self.f_vert_hz < sp.min_freq_hz:
             out.append(f"f_vert {self.f_vert_hz:.2f} < {sp.min_freq_hz:.2f} Hz")
-        if self.f_lat_hz < sp.min_freq_hz:
-            out.append(f"f_lat {self.f_lat_hz:.2f} < {sp.min_freq_hz:.2f} Hz")
+        if self.f_lat_hz < sp.min_freq_lat_hz:
+            out.append(f"f_lat {self.f_lat_hz:.2f} < {sp.min_freq_lat_hz:.2f} Hz")
         if self.motor_nm > sp.motor_limit_nm:
             out.append(f"motor {self.motor_nm:.3f} > {sp.motor_limit_nm:.3f} N·m")
         if self.stress_mpa > self.allowable_mpa:
