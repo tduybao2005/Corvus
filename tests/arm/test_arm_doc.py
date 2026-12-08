@@ -40,3 +40,18 @@ def test_renders_referenced_and_present():
     t = DOC.read_text()
     for view in ("iso", "side", "top"):
         assert f"arm/img/{view}.png" in t and (IMG / f"{view}.png").stat().st_size > 50_000, view
+
+
+def test_camera_block_in_sync():
+    from robotarm.camera import camera_markdown, camera_report
+    mm = MassModel(**json.loads(MASS_JSON.read_text()))
+    block = _block(DOC.read_text(), "camera")
+    assert block == camera_markdown(camera_report(mm)).strip()
+    assert "| 57 | A · Giá đứng rời trên bàn cờ" in block and "**Khuyến nghị (ô 57): A · Giá đứng rời trên bàn cờ**" in block
+
+
+def test_camera_section_links_viewer_and_images():
+    t = DOC.read_text()
+    assert "https://claude.ai/" in t.split("## 10.", 1)[1].split("## 11.", 1)[0]
+    for name in ("cam_A", "cam_B", "cam_C", "sim_move"):
+        assert f"arm/img/{name}.png" in t and (IMG / f"{name}.png").stat().st_size > 20_000, name

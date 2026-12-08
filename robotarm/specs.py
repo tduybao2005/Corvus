@@ -114,3 +114,19 @@ class EnclosureParams:
     gland_d_mm: float = 15.5          # PG9
     estop_d_mm: float = 22.0
     iec_cutout_mm: tuple[float, float] = (48.0, 28.0)   # IEC C14 with switch + fuse
+
+
+@dataclass(frozen=True)
+class CameraSpec:
+    """Pinhole camera. FOV / mass are catalogue values: measure the real camera (đo lại)."""
+    name: str
+    hfov_deg: float
+    vfov_deg: float
+    width_px: int
+    height_px: int
+    mass_kg: float
+    body_mm: tuple[float, float, float]   # width (image x), depth (along the view), height (image y)
+
+
+WEBCAM_1080P = CameraSpec("webcam 1080p (C920-class)", 70.4, 43.3, 1920, 1080, 0.162, (94.0, 24.0, 29.0))
+BOARD_CAM_1080P = CameraSpec("USB board camera 1080p 38x38", 70.0, 43.0, 1920, 1080, 0.025, (38.0, 25.0, 38.0))

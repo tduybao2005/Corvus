@@ -8,6 +8,9 @@ hardware/bom.csv          item, qty, spec, note
 hardware/mass.json        MassModel from CAD volumes (robotarm.report --mass-json)
 <viewer>/<group>.glb      every linkage group in its own group frame (the viewer places it with groupTransforms)
 <viewer>/enclosure.glb    electronics box (tray + lid) in world coordinates, on the table behind the robot
+<viewer>/{index.html, fk.js, sim.js, bundle.json, report.json, camera_report.json}
+                          the three.js simulation page (viewer/) and its data (robotarm.viewer_data)
+<viewer>/<name>.glb.json  each GLB again as base64 in JSON: the page loads these (the artifact host has no .glb)
 <render>/{home,reach}.glb whole arm in world coordinates at park and at h8 grasp (default <viewer>/../render),
                           with render-only belt bands
 
@@ -16,8 +19,10 @@ glTF is Y-up: build123d's export_gltf turns the Z-up model so +Z becomes +Y.
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import json
+import shutil
 from dataclasses import asdict
 from pathlib import Path
 
@@ -26,6 +31,8 @@ from build123d import Compound, Location, export_gltf, export_step, export_stl
 from ..board import square_xy
 from ..kinematics import Joints, ik, park
 from ..linkage import GROUPS, group_transforms
+from ..params import MassModel
+from ..viewer_data import write_viewer_json
 from . import assembly as asm
 from .electronics import enclosure_compound
 
@@ -83,6 +90,29 @@ def write_viewer(out_dir: Path) -> list[Path]:
     return paths
 
 
+VIEWER_SRC = Path(__file__).resolve().parents[2] / "viewer"
+VIEWER_PAGE_FILES = ("index.html", "fk.js", "sim.js")      # fk_check.mjs is a dev tool, not part of the site
+
+
+def write_viewer_site(out_dir: Path, mm: MassModel) -> list[Path]:
+    """The simulation page next to the group GLBs: page + JS modules copied from viewer/, data from viewer_data."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths = write_viewer_json(out_dir, mm=mm)
+    for name in VIEWER_PAGE_FILES:
+        paths.append(Path(shutil.copyfile(VIEWER_SRC / name, out_dir / name)))
+    paths += [pack_glb_json(g) for g in sorted(out_dir.glob("*.glb"))]
+    return paths
+
+
+def pack_glb_json(glb: Path) -> Path:
+    """<name>.glb -> <name>.glb.json holding the same bytes as base64: the artifact host serves .json, not .glb;
+    the page decodes it and hands the bytes to GLTFLoader.parse."""
+    data = glb.read_bytes()
+    out = glb.with_name(glb.name + ".json")
+    out.write_text(json.dumps({"format": "glb-base64", "bytes": len(data), "data": base64.b64encode(data).decode("ascii")}))
+    return out
+
+
 def write_enclosure(out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "enclosure.glb"
@@ -117,7 +147,7 @@ def write_render(out_dir: Path) -> list[Path]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m robotarm.cad.export", description=__doc__.splitlines()[0])
     ap.add_argument("--hardware", type=Path, required=True, help="output dir for stl/, arm.step, bom.csv, mass.json")
-    ap.add_argument("--viewer", type=Path, required=True, help="output dir for one GLB per linkage group")
+    ap.add_argument("--viewer", type=Path, required=True, help="output dir for the group GLBs and the simulation page")
     ap.add_argument("--render", type=Path, default=None, help="output dir for home/reach GLB (default <viewer>/../render)")
     a = ap.parse_args(argv)
     hw = a.hardware
@@ -127,9 +157,10 @@ def main(argv: list[str] | None = None) -> int:
     write_bom(hw / "bom.csv")
     write_mass(hw / "mass.json")
     glb = write_viewer(a.viewer) + [write_enclosure(a.viewer)]
+    site = write_viewer_site(a.viewer, asm.mass_model_from_cad())
     render = write_render(a.render if a.render is not None else a.viewer.parent / "render")
     print(f"{len(stl)} STL, arm.step, bom.csv, mass.json -> {hw}; {len(glb)} GLB (groups + enclosure) -> {a.viewer}; "
-          f"{len(render)} render GLB")
+          f"{len(site)} viewer page/data files; {len(render)} render GLB")
     return 0
 
 

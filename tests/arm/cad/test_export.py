@@ -38,3 +38,26 @@ def test_render_compound_adds_belts_in_their_group_frames():
     sh = kids["belt_shoulder"].bounding_box()          # turret frame turned by yaw 90: local -x (left tower) -> world +y
     assert sh.center().Y == pytest.approx(belt_plane_x(), abs=0.01) and sh.size.Y == pytest.approx(10.0, abs=0.01)
     assert kids["belt_base"].bounding_box().center().Z == pytest.approx(base_levels().belt_z, abs=0.01)
+
+
+def test_write_viewer_site_copies_page_and_data(tmp_path):
+    from robotarm.cad.export import VIEWER_SRC, write_viewer_site
+    paths = write_viewer_site(tmp_path, MassModel())
+    names = {p.name for p in paths}
+    assert {"bundle.json", "report.json", "camera_report.json"} <= names
+    for f in ("index.html", "fk.js", "sim.js"):
+        assert (tmp_path / f).read_bytes() == (VIEWER_SRC / f).read_bytes()
+    assert not (tmp_path / "fk_check.mjs").exists()          # dev-only checker stays out of the published site
+
+
+def test_write_viewer_site_packs_glb_as_json(tmp_path):
+    # the artifact host serves .json but not .glb: every model also ships as base64 inside JSON
+    import base64
+    from robotarm.cad.export import write_viewer_site
+    glb = b"glTF\x02\x00\x00\x00" + bytes(range(256)) * 3
+    (tmp_path / "wrist.glb").write_bytes(glb)
+    paths = write_viewer_site(tmp_path, MassModel())
+    packed = tmp_path / "wrist.glb.json"
+    assert packed in paths
+    d = json.loads(packed.read_text())
+    assert d["format"] == "glb-base64" and d["bytes"] == len(glb) and base64.b64decode(d["data"]) == glb

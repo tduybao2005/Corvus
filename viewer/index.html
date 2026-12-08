@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mô phỏng cánh tay robot cờ vua</title>
+<meta name="claude:search" content="Trang mô phỏng 3D một cánh tay robot 3 bậc tự do gắp quân cờ, dựng từ mô hình CAD. Người xem kéo thanh trượt các khớp, bấm vào ô cờ để đưa đầu gắp tới, gõ nước đi như e2e4 để xem tay gắp và đặt quân, và chọn một trong bốn cách gắn camera để xem khung hình camera đó thấy. Nền trắng, điểm nhấn xanh lam, kèm bảng so sánh camera và bảng kiểm tra kết cấu. Kiểu trình mô phỏng robot, bản sao số.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Spectral:wght@500&display=swap">
+<style>
+/* VOICE: engineering bench report: calm, exact, every number from the repo's own calculations.
+   IDEA: a journal figure plate: the live CAD arm is the wide figure, the controls are its margin notes.
+   PICTURE: three.js scene of the real arm, board and electronics box, with the chosen camera's own frame inset.
+   COLOUR and TYPE: white / night #0d0e18, ink #14110f, ultramarine #1d2bd8, cool grey; Spectral 500 + Inter.
+   LAYOUT: modest title, figure plus a 340px margin column, tables below; stacks under 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mute:light-dark(#5b616e,#a2a7b7);--line:light-dark(#dfe2e8,#262a3c);--panel:light-dark(#f2f3f7,#161a2c);--acc:light-dark(#1d2bd8,#8f98ff);--on-acc:light-dark(#ffffff,#0d0e18);--bad:light-dark(#b3261e,#ff8f86);--scene:light-dark(#eceef3,#141729)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:500;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.2vw,44px)}h2{font-size:28px;margin:8px 0 10px}
+h3{font-size:15px;font-weight:600;margin:0 0 8px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.dek{color:var(--mute);margin:12px 0 0;max-width:72ch}.dek b{color:var(--ink);font-weight:600}
+.plate{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start;padding-top:0}
+.fig{position:relative;height:clamp(440px,70vh,780px);background:var(--scene);border-radius:4px;overflow:hidden}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);text-align:center;padding:16px}
+#inset{position:absolute;border:2px solid var(--ink);pointer-events:none}
+#inset.flash{animation:flash .5s}@keyframes flash{from{background:#fff}to{background:transparent}}
+#insetLbl{position:absolute;right:12px;font-size:13px;background:var(--bg);padding:2px 8px;border-radius:3px}
+.hint{position:absolute;left:12px;top:10px;font-size:13px;color:var(--mute)}
+aside{font-size:15px}aside .grp{border-top:1px solid var(--line);padding:12px 0 14px}aside .grp:first-child{border-top:0;padding-top:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+button,input,select{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:4px;cursor:pointer}
+button[aria-pressed=true],button.go{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+form,.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}form input[type=text]{flex:1 1 90px}
+.sl{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px}
+.sl input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--acc)}
+output,.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{color:var(--mute);font-size:14px;margin:6px 0 0}
+#status{min-height:3.1em;margin:8px 0 0;font-size:15px}#status.err{color:var(--bad)}
+label.ck{display:flex;gap:8px;align-items:center;min-height:44px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{font-weight:600;font-size:13px;color:var(--mute)}th:first-child,td:first-child{text-align:left}
+#tCam :is(th,td):is(:nth-child(2),:nth-child(n+10)),#tBud :is(th,td):last-child{text-align:left}
+tr.rec td{font-weight:600}tr.rec td:first-child{box-shadow:inset 3px 0 var(--acc)}
+.ok{color:var(--acc)}.ko{color:var(--bad)}
+.foot{color:var(--mute);font-size:14px;max-width:80ch}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.plate{grid-template-columns:minmax(0,1fr)}.fig{height:clamp(360px,62vh,560px)}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Mô phỏng cánh tay robot cờ vua</h1>
+  <p class="dek" id="dek">Cánh tay 3 bậc tự do dựng từ mô hình CAD trong repo, chạy theo đúng động học của phần mềm điều khiển.</p>
+</div></header>
+
+<main class="band"><div class="wrap plate">
+  <div class="fig" id="fig">
+    <div id="load" role="status">Đang tải mô hình 3D…</div>
+    <div class="hint">Kéo để xoay, cuộn để phóng to, bấm vào một ô để đưa đầu gắp tới.</div>
+    <div id="inset" hidden></div><div id="insetLbl" hidden></div>
+  </div>
+  <aside>
+    <section class="grp"><h3>Nước đi</h3>
+      <form id="moveF"><input type="text" id="uci" value="e2e4" aria-label="Nước đi dạng UCI" autocomplete="off" spellcheck="false"><button class="go" id="btnRun">Chạy mô phỏng</button></form>
+      <div class="row" style="margin-top:6px"><button type="button" id="btnPark">Về tư thế nghỉ</button><button type="button" id="btnReset">Xếp lại bàn</button></div>
+      <p id="status" role="status"></p>
+    </section>
+    <section class="grp"><h3>Camera</h3>
+      <div class="seg" id="segCam"></div>
+      <p class="note" id="camNote"></p>
+      <div class="row"><button type="button" id="btnShot">Tư thế chụp</button><label class="ck"><input type="checkbox" id="chkFr" checked> Hình nón nhìn</label></div>
+    </section>
+    <section class="grp"><h3>Bàn cờ</h3>
+      <div class="seg" id="segS"><button type="button" data-v="57">Ô 57 mm</button><button type="button" data-v="50">Ô 50 mm</button></div>
+      <div class="seg" id="segSide"><button type="button" data-v="w">Robot phía trắng</button><button type="button" data-v="b">Phía đen</button></div>
+    </section>
+    <section class="grp"><h3>Khớp</h3>
+      <div class="sl"><label for="sYaw">Xoay đế (yaw)</label><output id="oYaw"></output><input type="range" id="sYaw" step="0.1"></div>
+      <div class="sl"><label for="sAlpha">Khâu trên (α)</label><output id="oAlpha"></output><input type="range" id="sAlpha" step="0.1"></div>
+      <div class="sl"><label for="sBeta">Khâu dưới (β)</label><output id="oBeta"></output><input type="range" id="sBeta" step="0.1"></div>
+      <p class="note num" id="tcp"></p>
+    </section>
+    <section class="grp"><h3>Đưa đầu gắp tới</h3>
+      <form id="goF"><input type="text" id="goT" placeholder="e4, G05 hoặc x y z" aria-label="Ô, chỗ để quân hoặc toạ độ" autocomplete="off" spellcheck="false">
+        <select id="goZ" aria-label="Độ cao"><option value="z_grasp_mm">gắp</option><option value="z_travel_mm" selected>di chuyển</option><option value="z_high_mm">cao</option></select>
+        <button>Đi tới</button></form>
+    </section>
+  </aside>
+</div></main>
+
+<section class="band"><div class="wrap">
+  <h2>Bốn cách gắn camera</h2>
+  <p class="note" id="camCap"></p>
+  <div class="scroll"><table id="tCam"></table></div>
+  <h2 style="margin-top:28px">Kiểm tra kết cấu</h2>
+  <p class="note">Trường hợp xấu nhất trên mọi ô, mọi chỗ để quân và 3 độ cao, quân nặng nhất đang được gắp.</p>
+  <div class="scroll"><table id="tBud"></table></div>
+  <p class="foot">Mọi số liệu do <code>robotarm/*.py</code> tính ra rồi xuất kèm trang (bundle.json, report.json, camera_report.json). Khung camera là ảnh mô phỏng pinhole, chưa tính méo ống kính. Giá camera vẽ bằng khối bao (capsule), cũng là khối dùng để tính khe hở với cánh tay. Nước đi đặc biệt (nhập thành, bắt tốt qua đường, phong cấp) chưa mô phỏng.</p>
+  <span id="accProbe" style="color:var(--acc)" hidden></span>
+</div></section>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { fk, ik, gamma, groupTransforms, squareXY, graveyardSlots, mountMatrix, cameraWorldPose, Unreachable, FILES } from "./fk.js";
+import { planMove, startPosition } from "./sim.js";
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmt = (v, d = 1) => new Intl.NumberFormat("vi-VN", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const LETTER = ["A", "B", "C", "C′"];
+const KIND_VI = { reach: "ngoài tầm với", gamma: "góc khuỷu γ ngoài giới hạn", yaw: "góc xoay đế ngoài giới hạn",
+  alpha: "góc khâu trên α ngoài giới hạn", beta: "góc khâu dưới β ngoài giới hạn" };
+const MOUNT_VI = { world: "đặt cố định trên bàn", turret: "gắn trên mâm xoay, quay theo tay", wrist: "gắn ở cổ tay, đi theo đầu gắp" };
+const CAL_VI = { fixed: "một lần", per_yaw: "theo góc yaw", per_pose_fk: "theo tư thế (FK)" };
+const V = { speed: 1, stopAfter: null };
+window.__viewer = V;
+let B, REP, CREP;
+const st = { S: "57", side: "w", cam: 0, J: null, pieces: startPosition(), held: null, busy: false };
+try { Object.assign(st, JSON.parse(localStorage.getItem("arm-viewer") || "{}")); } catch {}
+if (!["50", "57"].includes(st.S) || !["w", "b"].includes(st.side) || !(st.cam >= 0 && st.cam < 4)) Object.assign(st, { S: "57", side: "w", cam: 0 });
+const save = () => { try { localStorage.setItem("arm-viewer", JSON.stringify({ S: st.S, side: st.side, cam: st.cam })); } catch {} };
+const board = () => B.variants[st.S + st.side].board;
+const cam = () => B.cameras[st.S][st.cam];
+const xyOf = (sq) => (sq.startsWith("G") ? graveyardSlots(board()).find((s) => s[0] === sq).slice(1) : squareXY(sq, board()));
+const status = (msg, err = false) => { $("status").textContent = msg; $("status").className = err ? "err" : ""; };
+const errText = (e) => (e instanceof Unreachable ? `Không tới được: ${KIND_VI[e.kind] ?? e.kind} (${e.message.split(" ").slice(2).join(" ")})` : e.message);
+
+// ---------- scene ----------
+const fig = $("fig");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+fig.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const view = new THREE.PerspectiveCamera(36, 1, 10, 20000);
+view.up.set(0, 0, 1); view.position.set(1250, -700, 950); view.layers.enable(1);
+const controls = new OrbitControls(view, renderer.domElement);
+controls.target.set(0, 260, 120); controls.update();
+const shot = new THREE.PerspectiveCamera(43, 16 / 9, 5, 6000);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a90a0, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(700, -500, 1600); scene.add(sun);
+const M = (c, metal = 0, rough = 0.65) => new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough });
+const MAT = { printed: M(0xd3d6de), link: M(0x1d2bd8, 0, 0.5), metal: M(0x5d6370, 0.7, 0.35), alu: M(0xc4c8d0, 0.8, 0.3),
+  tpu: M(0x24262c, 0, 0.9), box: M(0x3b4050), wood: M(0xd9c3a0, 0, 0.85), walnut: M(0x5a3e2a, 0, 0.7), light: M(0xeddcc0, 0, 0.8),
+  dark: M(0x9a6a43, 0, 0.8), tray: M(0x86684a, 0, 0.8), slot: M(0xe2d6c2, 0, 0.85), table: M(0xc9c5bd, 0, 0.95),
+  wp: M(0xf3eee4, 0, 0.45), bp: M(0x2a2421, 0, 0.45), cam: M(0x30343f, 0.3, 0.5), stand: M(0x8b919e, 0.6, 0.4) };
+const frMat = new THREE.LineBasicMaterial({ color: 0x1d2bd8 });
+function themeSync() {
+  scene.background = new THREE.Color(getComputedStyle(fig).backgroundColor);
+  frMat.color.set(getComputedStyle($("accProbe")).color);
+}
+new MutationObserver(themeSync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeSync);
+
+const holder = (parent = scene) => { const g = new THREE.Group(); g.matrixAutoUpdate = false; parent.add(g); return g; };
+const setM = (g, m) => { g.matrix.set(...m); g.matrixWorldNeedsUpdate = true; };
+function boxMesh(parent, [w, d, h], [x, y, z], mat, name) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), mat);
+  m.position.set(x, y, z); if (name) m.userData.name = name; parent.add(m); return m;
+}
+
+// ---------- board, trays, pieces ----------
+const boardG = new THREE.Group(), piecesG = new THREE.Group(); scene.add(boardG, piecesG);
+const pickables = [];
+let tableMesh = null;
+function buildBoard() {
+  boardG.clear(); pickables.length = 0;
+  const b = board(), S = b.square_mm, t = b.board_thickness_mm, [pw, pd, py0] = B.variants[st.S + st.side].baseplate;
+  boxMesh(boardG, [pw, pd, 18], [0, py0 + pd / 2, -t - 9], MAT.wood);
+  const half = 4 * S + b.border_mm, y0 = b.near_edge_mm - b.border_mm, y1 = b.near_edge_mm + 8 * S + b.border_mm;
+  boxMesh(boardG, [2 * half, y1 - y0, t], [0, (y0 + y1) / 2, -t / 2], MAT.walnut);
+  for (let f = 0; f < 8; f++) for (let r = 1; r <= 8; r++) {
+    const n = FILES[f] + r, [x, y] = squareXY(n, b);
+    pickables.push(boxMesh(boardG, [S, S, 0.6], [x, y, 0.3], (f + r) % 2 ? MAT.dark : MAT.light, n));
+  }
+  const slots = graveyardSlots(b), p = b.grave_pitch_mm;
+  for (const sgn of [-1, 1]) {
+    const mine = slots.filter((s) => Math.sign(s[1]) === sgn), xs = mine.map((s) => s[1]), ys = mine.map((s) => s[2]);
+    const [xa, xb, ya, yb] = [Math.min(...xs) - p / 2, Math.max(...xs) + p / 2, Math.min(...ys) - p / 2, Math.max(...ys) + p / 2];
+    boxMesh(boardG, [xb - xa, yb - ya, t], [(xa + xb) / 2, (ya + yb) / 2, -t / 2], MAT.tray);
+  }
+  for (const [n, x, y] of slots) pickables.push(boxMesh(boardG, [p - 6, p - 6, 0.6], [x, y, 0.3], MAT.slot, n));
+}
+const pieceGeo = new Map();
+function pieceObj(letter) {
+  const b = board(), t = letter.toLowerCase(), key = t + st.S;
+  if (!pieceGeo.has(key)) {
+    const H = { p: 0.55, r: 0.6, n: 0.68, b: 0.77, q: 0.88, k: 1 }[t] * b.king_height_mm;
+    const rb = Math.min(b.piece_base_max_d_mm / 2, 0.42 * b.square_mm), rw = b.piece_body_max_d_mm / 2, fl = b.base_flare_h_mm;
+    const head = { p: [[0.3, 0.64], [0.55, 0.76], [0.5, 0.9], [0.28, 0.98], [0, 1]], r: [[0.55, 0.66], [0.62, 0.8], [0.62, 1], [0.4, 1], [0.4, 0.92], [0, 0.92]],
+      n: [[0.5, 0.66], [0.45, 0.72], [0, 0.72]], b: [[0.35, 0.66], [0.5, 0.78], [0.3, 0.93], [0.1, 0.97], [0, 1]],
+      q: [[0.4, 0.66], [0.62, 0.86], [0.5, 0.9], [0.25, 0.95], [0, 1]], k: [[0.4, 0.66], [0.58, 0.82], [0.4, 0.87], [0.12, 0.9], [0.12, 1], [0, 1]] }[t];
+    const pts = [[0, 0], [rb, 0], [rb, 4], [rb * 0.8, 8], [rw * 0.62, fl], [rw * 0.42, H * 0.55], [rw * 0.5, H * 0.6], ...head.map(([r, y]) => [r * rw, y * H])];
+    const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 28); g.rotateX(Math.PI / 2);
+    pieceGeo.set(key, { g, H, rw });
+  }
+  const { g, H, rw } = pieceGeo.get(key), mat = letter === t ? MAT.bp : MAT.wp, o = new THREE.Group();
+  o.add(new THREE.Mesh(g, mat));
+  if (t === "n") {
+    const head = new THREE.Mesh(new THREE.BoxGeometry(rw * 0.7, rw * 1.3, H * 0.34), mat);
+    head.position.set(0, rw * 0.25, H * 0.82); head.rotation.x = 0.35; o.add(head);
+    const ahead = squareXY("a2", board())[1] - squareXY("a1", board())[1];
+    o.rotation.z = (letter === t) === (ahead > 0) ? Math.PI : 0;
+  }
+  return o;
+}
+const pm = {};
+function placePieces() {
+  piecesG.clear(); for (const k in pm) delete pm[k]; st.held = null;   // a fresh set: nothing stays in the gripper
+  for (const [sq, l] of Object.entries(st.pieces)) { const o = pieceObj(l), [x, y] = xyOf(sq); o.position.set(x, y, 0.6); piecesG.add(o); pm[sq] = o; }
+}
+
+// ---------- arm, enclosure, camera hardware ----------
+const groupObj = {};
+const nameChain = (o) => { let s = ""; for (let p = o; p; p = p.parent) s += " " + p.name; return s; };
+function matFor(group, o) {
+  const n = nameChain(o);
+  if (/finger_pad/.test(n)) return MAT.tpu;
+  if (/stepper|bearing|pulley_\d|shaft|guide_rod|servo|as5600|magnet\b|magnet\.|endstop_switch/.test(n)) return MAT.metal;
+  if (group === "enclosure") return MAT.box;
+  if (group.startsWith("rod_")) return MAT.alu;
+  return group === "upper_arm" || group === "forearm" ? MAT.link : MAT.printed;
+}
+const camG = holder(), frG = new THREE.Group(); scene.add(frG);
+const frGeo = new THREE.BufferGeometry(); frGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(16 * 3), 3));
+const frLines = new THREE.LineSegments(frGeo, frMat); frLines.layers.set(1); frLines.frustumCulled = false; frG.add(frLines);
+function buildCamHW() {
+  camG.clear();
+  const hw = cam().hardware;
+  hw.forEach(([p0, p1, r], i) => {
+    const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1), len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(len, 0.01), 6, 18), i === hw.length - 1 ? MAT.cam : MAT.stand);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    if (len > 1e-6) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    m.layers.set(1); camG.add(m);
+  });
+  const s = cam().spec; shot.fov = s.vfov_deg; shot.aspect = s.width_px / s.height_px; shot.updateProjectionMatrix();
+}
+function updateCamera() {
+  const c = cam(), [eye, fwd, up] = cameraWorldPose(c, st.J, B.geo);
+  setM(camG, mountMatrix(c.mount, st.J, B.geo));
+  shot.position.set(...eye); shot.up.set(...up); shot.lookAt(eye[0] + fwd[0], eye[1] + fwd[1], eye[2] + fwd[2]);
+  frG.visible = $("chkFr").checked;
+  const right = new THREE.Vector3(...fwd).cross(new THREE.Vector3(...up)).normalize();
+  const th = Math.tan((c.spec.hfov_deg * Math.PI) / 360), tv = Math.tan((c.spec.vfov_deg * Math.PI) / 360), pos = frGeo.attributes.position;
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+    const d = new THREE.Vector3(...fwd).addScaledVector(right, sx * th).addScaledVector(new THREE.Vector3(...up), sy * tv);
+    const k = d.z < -1e-6 ? -eye[2] / d.z : 900 / d.length();
+    return new THREE.Vector3(...eye).addScaledVector(d, Math.min(k, 3000));
+  });
+  corners.forEach((p, i) => { pos.setXYZ(4 * i, ...eye); pos.setXYZ(4 * i + 1, p.x, p.y, p.z); pos.setXYZ(4 * i + 2, p.x, p.y, p.z); const q = corners[(i + 1) % 4]; pos.setXYZ(4 * i + 3, q.x, q.y, q.z); });
+  pos.needsUpdate = true;
+}
+function setPose(J) {
+  st.J = { yaw: J.yaw, alpha: J.alpha, beta: J.beta };
+  const T = groupTransforms(st.J, B.geo);
+  for (const g of B.groups) if (groupObj[g]) setM(groupObj[g], T[g]);
+  const tcp = fk(st.J, B.geo);
+  if (st.held) st.held.obj.position.set(tcp[0], tcp[1], tcp[2] - board().z_grasp_mm);
+  for (const [k, v] of [["Yaw", "yaw"], ["Alpha", "alpha"], ["Beta", "beta"]]) { $("s" + k).value = st.J[v]; $("o" + k).textContent = fmt(st.J[v]) + "°"; }
+  $("tcp").textContent = `Đầu gắp x ${fmt(tcp[0], 0)}, y ${fmt(tcp[1], 0)}, z ${fmt(tcp[2], 0)} mm · góc khuỷu γ ${fmt(gamma(st.J))}°`;
+  updateCamera();
+}
+
+// ---------- motion ----------
+const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - ((-2 * u + 2) ** 2) / 2);
+const tween = (ms, f) => new Promise((res, rej) => {
+  const t0 = performance.now(), d = ms / V.speed;
+  const tick = (t) => { const u = Math.min(1, (t - t0) / d); try { f(ease(u)); } catch (e) { return rej(e); } if (u < 1) requestAnimationFrame(tick); else res(); };
+  requestAnimationFrame(tick);
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms / V.speed));
+function moveJoints(J1) {
+  const J0 = { ...st.J }, span = Math.max(...["yaw", "alpha", "beta"].map((k) => Math.abs(J1[k] - J0[k])));
+  return tween(Math.max(250, (span / 60) * 1000), (u) => setPose({ yaw: J0.yaw + u * (J1.yaw - J0.yaw), alpha: J0.alpha + u * (J1.alpha - J0.alpha), beta: J0.beta + u * (J1.beta - J0.beta) }));
+}
+function moveLinear(p1) {
+  const p0 = fk(st.J, B.geo), dist = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+  return tween(Math.max(250, (dist / 120) * 1000), (u) => setPose(ik(...p0.map((v, i) => v + u * (p1[i] - v)), B.geo, B.limits)));
+}
+function grab(sq) { st.held = { obj: pm[sq], letter: st.pieces[sq] }; delete pm[sq]; delete st.pieces[sq]; setPose(st.J); }
+function release(sq) {
+  const [x, y] = xyOf(sq); st.held.obj.position.set(x, y, 0.6);
+  pm[sq] = st.held.obj; st.pieces[sq] = st.held.letter; st.held = null;
+}
+async function busy(fn) {
+  if (st.busy) return;
+  st.busy = true; document.querySelectorAll("aside button, aside input, aside select").forEach((e) => (e.disabled = true));
+  try { await fn(); } catch (e) { status(errText(e), true); }
+  st.busy = false; document.querySelectorAll("aside button, aside input, aside select").forEach((e) => (e.disabled = false));
+}
+async function runMove(uci) {
+  const plan = planMove(uci.trim().toLowerCase(), st.pieces, board(), B.geo, B.limits, B.park);
+  if (plan.unsupported) return status(plan.message, true);
+  for (const [i, s] of plan.steps.entries()) {
+    if (s.kind === "move") { status(`${uci}: ${s.label === "park" ? "về tư thế nghỉ" : s.label}`); await (s.linear && s.tcp ? moveLinear(s.tcp) : moveJoints(s.joints)); }
+    else if (s.kind === "close") { status(`${uci}: kẹp quân ở ${s.square}`); await sleep(300); grab(s.square); }
+    else if (s.kind === "open") { status(`${uci}: nhả quân ở ${s.square}`); release(s.square); await sleep(300); }
+    else { $("inset").classList.remove("flash"); void $("inset").offsetWidth; $("inset").classList.add("flash"); status(`${uci}: xong, camera chụp lại bàn cờ`); }
+    if (V.stopAfter != null && i >= V.stopAfter) return;
+  }
+  if (plan.slot) status(`${uci}: xong, quân bị ăn đặt ở ${plan.slot}`);
+}
+function targetOf(text) {
+  const t = text.trim().toLowerCase(), z = board()[$("goZ").value];
+  if (/^[a-h][1-8]$/.test(t) || /^g\d\d$/.test(t)) {
+    const sq = t[0] === "g" ? "G" + t.slice(1) : t;
+    if (sq[0] === "G" && !graveyardSlots(board()).some((s) => s[0] === sq)) throw new Error(`không có chỗ để quân ${sq}`);
+    return [...xyOf(sq), z, sq];
+  }
+  const n = t.split(/[\s,;]+/).map(Number);
+  if (n.length === 3 && n.every(Number.isFinite)) return [...n, `(${n.join(", ")})`];
+  throw new Error("nhập tên ô (e4), chỗ để quân (G05) hoặc toạ độ x y z tính bằng mm");
+}
+async function goTo(text) {
+  const [x, y, z, name] = targetOf(text);
+  const J = ik(x, y, z, B.geo, B.limits);
+  status(`Đưa đầu gắp tới ${name}, z ${fmt(z, 0)} mm`);
+  await moveJoints(J);
+}
+
+// ---------- panels ----------
+function renderTables() {
+  const rows = CREP.by_square_mm[st.S], cams = B.cameras[st.S], rec = CREP.recommended, clr = CREP.c_wrist_clear_fwd_mm[st.S];
+  $("tCam").innerHTML = `<thead><tr><th>Phương án</th><th>Camera</th><th>Thấy đủ (%)</th><th>px/ô nhỏ nhất</th><th>Xiên lớn nhất (°)</th><th>Bóng vua (ô)</th><th>Bị tay che</th><th>Khe hở với tay (mm)</th><th>Thêm lên tay (kg)</th><th>Kết cấu</th><th>Hiệu chuẩn</th></tr></thead><tbody>` +
+    rows.map((e, i) => `<tr class="${e.key === rec ? "rec" : ""}"><td>${LETTER[i]} · ${esc(cams[i].label_vi)}${e.key === rec ? " (khuyến nghị)" : ""}</td><td>${esc(cams[i].spec.name)}</td><td class="num">${fmt(e.coverage_pct)}</td><td class="num">${fmt(e.min_px_per_square)}</td><td class="num">${fmt(e.max_oblique_deg)}</td><td class="num">${fmt(e.king_shadow_ratio, 2)}</td><td class="num">${e.occluded.length ? e.occluded.length + " vị trí" : "không"}</td><td class="num">${fmt(e.min_clearance_mm)}</td><td class="num">${fmt(e.added_arm_mass_kg, 3)}</td><td class="${e.structure_pass ? "ok" : "ko"}">${e.structure_pass ? "Đạt" : "Trượt"}</td><td>${esc(CAL_VI[e.calibration] ?? e.calibration)}</td></tr>`).join("") + "</tbody>";
+  $("camCap").textContent = `Ô ${st.S} mm, 94 vị trí (64 ô và 30 chỗ để quân bị ăn). A và B chụp khi tay ở tư thế nghỉ, C chụp ở tư thế quét phía trên tâm bàn. ` +
+    (clr != null ? `Với C, đưa camera ra trước cổ tay ${fmt(clr, 0)} mm (thay vì ${fmt(cams[2].eye_local[1], 0)} mm) thì đầu gắp không còn che vị trí nào.` : "Với C, đầu gắp vẫn che một số vị trí kể cả khi đưa camera ra xa nhất.");
+  const bd = B.budgets;
+  $("tBud").innerHTML = `<thead><tr><th>Vật liệu</th><th>Ô (mm)</th><th>Võng (mm, ≤ ${fmt(bd.max_sag_mm)})</th><th>f đứng (Hz, ≥ ${fmt(bd.min_freq_hz, 0)})</th><th>f ngang (Hz, ≥ ${fmt(bd.min_freq_hz, 0)})</th><th>Mô-men motor (N·m, ≤ ${fmt(bd.motor_limit_nm)})</th><th>Ứng suất (MPa)</th><th>Cho phép (MPa)</th><th>Nghiêng đế (°, ≤ ${fmt(bd.max_tilt_deg, 2)})</th><th>Kết quả</th></tr></thead><tbody>` +
+    REP.rows.map((r) => `<tr><td>${esc(r.material)}</td><td class="num">${fmt(r.square_mm, 0)}</td><td class="num">${fmt(r.sag_mm, 2)}</td><td class="num">${fmt(r.f_vert_hz)}</td><td class="num">${fmt(r.f_lat_hz)}</td><td class="num">${fmt(r.motor_nm, 3)}</td><td class="num">${fmt(r.stress_mpa, 2)}</td><td class="num">${fmt(r.allowable_mpa, 2)}</td><td class="num">${fmt(r.tilt_deg, 3)}</td><td class="${r.failures.length ? "ko" : "ok"}">${r.failures.length ? esc(r.failures.join("; ")) : "Đạt"}</td></tr>`).join("") + "</tbody>";
+  const i = B.cameras["57"].findIndex((c) => c.key === rec), e = CREP.by_square_mm["57"][i];
+  $("dek").innerHTML = `Cánh tay 3 bậc tự do (khâu ${fmt(B.geo.L2, 0)} + ${fmt(B.geo.L3, 0)} mm) dựng từ mô hình CAD trong repo, chạy theo đúng động học của phần mềm. Camera khuyến nghị: <b>${LETTER[i]} · ${esc(B.cameras["57"][i].label_vi)}</b>. Phương án này thấy đủ ${fmt(e.coverage_pct, 0)}% vị trí, ${e.occluded.length ? e.occluded.length + " vị trí bị che" : "không vị trí nào bị tay che"}, ô nhỏ nhất ${fmt(e.min_px_per_square, 0)} px trên ảnh (ô 57 mm).`;
+}
+function renderCamPanel() {
+  $("segCam").innerHTML = B.cameras[st.S].map((c, i) => `<button type="button" data-i="${i}" aria-pressed="${i === st.cam}" title="${esc(c.label_vi)}">${LETTER[i]}</button>`).join("");
+  const c = cam();
+  $("camNote").textContent = `${LETTER[st.cam]} · ${c.label_vi}: ${c.spec.name}, ${MOUNT_VI[c.mount]}.`;
+  $("insetLbl").textContent = `Ảnh từ camera ${LETTER[st.cam]} · ${c.spec.width_px}×${c.spec.height_px}`;
+}
+function syncSeg() {
+  for (const b of $("segS").children) b.setAttribute("aria-pressed", b.dataset.v === st.S);
+  for (const b of $("segSide").children) b.setAttribute("aria-pressed", b.dataset.v === st.side);
+}
+function rebuild() { buildBoard(); placePieces(); buildCamHW(); renderCamPanel(); renderTables(); syncSeg(); setPose(st.J); save(); }
+
+// ---------- events ----------
+$("moveF").addEventListener("submit", (ev) => { ev.preventDefault(); busy(() => runMove($("uci").value)); });
+$("goF").addEventListener("submit", (ev) => { ev.preventDefault(); busy(() => goTo($("goT").value)); });
+$("btnPark").addEventListener("click", () => busy(async () => { status("Về tư thế nghỉ"); await moveJoints({ yaw: B.park[0], alpha: B.park[1], beta: B.park[2] }); }));
+$("btnReset").addEventListener("click", () => { if (st.busy) return; st.pieces = startPosition(); placePieces(); status("Đã xếp lại bàn cờ"); });
+$("btnShot").addEventListener("click", () => busy(async () => { const [yaw, alpha, beta] = cam().capture_joints; status(`Tư thế chụp của camera ${LETTER[st.cam]}`); await moveJoints({ yaw, alpha, beta }); }));
+$("chkFr").addEventListener("change", updateCamera);
+$("segCam").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (!b || st.busy) return; st.cam = +b.dataset.i; buildCamHW(); renderCamPanel(); updateCamera(); save(); });
+for (const [id, k] of [["segS", "S"], ["segSide", "side"]]) $(id).addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b || st.busy) return;
+  st[k] = b.dataset.v; st.pieces = startPosition(); rebuild(); status(`Bàn ô ${st.S} mm, robot ngồi phía ${st.side === "w" ? "trắng" : "đen"}`);
+});
+for (const k of ["yaw", "alpha", "beta"]) $("s" + k[0].toUpperCase() + k.slice(1)).addEventListener("input", (ev) => {
+  const L = B.limits, [g0, g1] = L.gamma, J = { ...st.J, [k]: +ev.target.value };
+  if (k === "beta") J.beta = clamp(J.beta, Math.max(L.beta[0], J.alpha - 180 + g0), Math.min(L.beta[1], J.alpha - 180 + g1));
+  if (k === "alpha") J.alpha = clamp(J.alpha, Math.max(L.alpha[0], 180 + J.beta - g1), Math.min(L.alpha[1], 180 + J.beta - g0));
+  setPose(J);
+});
+let down = null;
+renderer.domElement.addEventListener("pointerdown", (ev) => (down = [ev.clientX, ev.clientY]));
+renderer.domElement.addEventListener("pointerup", (ev) => {
+  if (!down || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5 || st.busy || !B) return;
+  const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), view);
+  const hit = ray.intersectObjects(pickables)[0];
+  if (hit) { $("goT").value = hit.object.userData.name; busy(() => goTo(hit.object.userData.name)); }
+});
+
+// ---------- frame ----------
+let inset = [0, 0, 0, 0];
+function layout() {
+  const w = fig.clientWidth, h = fig.clientHeight, iw = Math.round(Math.min(w * 0.42, 400)), ih = Math.round((iw * 9) / 16);
+  renderer.setSize(w, h, false); view.aspect = w / h; view.updateProjectionMatrix();
+  inset = [w - iw - 12, 12, iw, ih];
+  Object.assign($("inset").style, { right: "10px", bottom: "10px", width: iw + 4 + "px", height: ih + 4 + "px" });
+  $("insetLbl").style.bottom = ih + 20 + "px";
+}
+const ro = new ResizeObserver(layout); ro.observe(fig);
+function frame() {
+  requestAnimationFrame(frame);
+  if (!B) return;
+  controls.update();
+  const w = fig.clientWidth, h = fig.clientHeight;
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h); renderer.render(scene, view);
+  renderer.setScissorTest(true); renderer.setScissor(...inset); renderer.setViewport(...inset); renderer.render(scene, shot);
+}
+
+// ---------- load ----------
+async function getJSON(name) { const r = await fetch(name); if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`); return r.json(); }
+// models ship as <group>.glb.json ({format: "glb-base64", bytes, data}): the artifact host serves JSON, not .glb
+async function loadGlb(loader, g, onBytes) {
+  const r = await fetch(`${g}.glb.json`); if (!r.ok) throw new Error(`${g}.glb.json: HTTP ${r.status}`);
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes(n); }
+  const pk = JSON.parse(await new Blob(parts).text());
+  if (pk.format !== "glb-base64") throw new Error(`${g}.glb.json: unknown format ${pk.format}`);
+  const bin = Uint8Array.from(atob(pk.data), (c) => c.charCodeAt(0));
+  if (bin.length !== pk.bytes) throw new Error(`${g}.glb.json: ${bin.length} of ${pk.bytes} bytes`);
+  return loader.parseAsync(bin.buffer, "");
+}
+async function main() {
+  [B, REP, CREP] = await Promise.all(["bundle.json", "report.json", "camera_report.json"].map(getJSON));
+  for (const [k, v] of [["Yaw", "yaw"], ["Alpha", "alpha"], ["Beta", "beta"]]) Object.assign($("s" + k), { min: B.limits[v][0], max: B.limits[v][1] });
+  const names = [...B.groups, "enclosure"], loaded = {}, loader = new GLTFLoader();
+  const progress = () => { $("load").textContent = `Đang tải mô hình 3D… ${fmt(Object.values(loaded).reduce((a, b) => a + b, 0) / 1e6)} MB`; };
+  await Promise.all(names.map(async (g) => {
+    const gl = await loadGlb(loader, g, (n) => { loaded[g] = n; progress(); });
+    const root = gl.scene.children[0]; root.quaternion.identity(); root.scale.setScalar(1000);
+    gl.scene.traverse((o) => { if (o.isMesh) o.material = matFor(g, o); });
+    groupObj[g] = holder(); groupObj[g].add(gl.scene);
+  }));
+  setM(groupObj.enclosure, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const zTable = new THREE.Box3().setFromObject(groupObj.enclosure).min.z;
+  tableMesh = boxMesh(scene, [3200, 3200, 4], [0, -150, zTable - 2], MAT.table);
+  st.J = { yaw: B.park[0], alpha: B.park[1], beta: B.park[2] };
+  themeSync(); rebuild(); layout();
+  $("load").remove(); $("inset").hidden = $("insetLbl").hidden = false;
+  status("Sẵn sàng. Gõ một nước đi rồi bấm Chạy mô phỏng.");
+  requestAnimationFrame(() => { window.__viewerReady = true; });
+}
+requestAnimationFrame(frame);
+main().catch((e) => { $("load").textContent = `Không tải được trang mô phỏng: ${e.message}`; console.error(e); });
+}
+</script>
+</body>
+</html>

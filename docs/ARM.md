@@ -554,7 +554,82 @@ phát hiện mất bước. Phần đọc encoder trong firmware nằm ở plan 
 
 ## 10. Mô phỏng và camera
 
-*(Trang mô phỏng 3D và bảng đánh giá các phương án gắn camera sẽ được bổ sung ở bước tiếp theo.)*
+**Trang mô phỏng 3D:** dựng từ chính các file GLB và động học của repo. Trên trang bạn có thể:
+- kéo 3 khớp;
+- bấm vào một ô để đưa đầu gắp tới;
+- gõ nước đi (ví dụ `e2e4`) rồi bấm **Chạy mô phỏng**;
+- chọn camera A, B, C hoặc C′ để xem khung hình camera đó thấy, hiện ở góc dưới bên phải.
+
+Mở trang: https://claude.ai/artifact/JWvQjyuai9aq82BQurNW1T (chỉ tài khoản của bạn xem được cho tới khi bạn chia sẻ).
+
+Chạy trên máy:
+```bash
+.venv/bin/python -m robotarm.cad.export --hardware hardware --viewer build/arm/viewer
+.venv/bin/python -m http.server 8765 -d build/arm/viewer      # mở http://localhost:8765/
+node viewer/fk_check.mjs build/arm/viewer/bundle.json          # bản JS phải khớp Python: "OK <n> samples"
+```
+
+### Bốn phương án gắn camera
+
+- **A**: giá đứng rời. Cột đặt sau mép xa bàn cờ, camera cao 850 mm, nhìn thẳng xuống tâm vùng chơi.
+- **B**: cột dựng trên mâm xoay, quay theo cánh tay, nhìn chéo xuống bàn.
+- **C**: bo camera nhỏ gắn ở cổ tay, luôn nhìn thẳng đứng nhờ hình bình hành. Trước mỗi lần chụp, tay phải lên tư thế
+  quét phía trên tâm bàn.
+- **C′**: như C nhưng gắn webcam thường.
+
+Bảng dưới do `robotarm.camera.camera_markdown` sinh ra, không sửa tay.
+
+Cách đọc các cột:
+- **Thấy đủ:** tỉ lệ trong 94 vị trí (64 ô và 30 chỗ để quân bị ăn) có cả 4 góc nằm trong khung hình.
+- **px/ô:** cạnh ô nhỏ nhất trên ảnh 1920×1080.
+- **Bóng vua:** = chiều cao vua × tan(góc xiên lớn nhất) / cạnh ô. Từ 1 trở lên nghĩa là quân vua che kín ô phía sau nó.
+- **Vị trí bị tay che:** số vị trí mà tia nhìn từ camera tới tâm vị trí (ở độ cao gắp) cắt qua cánh tay lúc chụp.
+- **Khe hở với tay:** khoảng cách nhỏ nhất giữa giá camera và cánh tay khi quét mọi tư thế. Phải từ 30 mm trở lên.
+
+<!-- camera:start -->
+| Ô (mm) | Phương án | Camera | Thấy đủ (%) | px/ô nhỏ nhất | Xiên lớn nhất (°) | Bóng vua (ô) | Vị trí bị tay che | Khe hở với tay (mm) | Thêm lên tay (kg) | Kết cấu ASA + PETG | Hiệu chuẩn |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 57 | A · Giá đứng rời trên bàn cờ | webcam 1080p (C920-class) | 100.0 | 91.2 | 18.4 | 0.55 | không | 39.7 | 0.000 | Đạt | một lần |
+| 57 | B · Cột trên mâm xoay | webcam 1080p (C920-class) | 93.6 | 70.7 | 44.7 | 1.65 | 24 | 31.3 | 0.000 | Đạt | theo góc yaw |
+| 57 | C · Bo camera trên cổ tay | USB board camera 1080p 38x38 | 100.0 | 118.4 | 23.1 | 0.71 | 48 | 33.0 | 0.025 | Đạt | theo tư thế (FK) |
+| 57 | C′ · Webcam trên cổ tay | webcam 1080p (C920-class) | 100.0 | 117.5 | 23.1 | 0.71 | 48 | 33.0 | 0.162 | Trượt | theo tư thế (FK) |
+| 50 | A · Giá đứng rời trên bàn cờ | webcam 1080p (C920-class) | 100.0 | 80.0 | 16.2 | 0.55 | không | 39.7 | 0.000 | Đạt | một lần |
+| 50 | B · Cột trên mâm xoay | webcam 1080p (C920-class) | 96.8 | 66.4 | 42.0 | 1.71 | 30 | 31.3 | 0.000 | Đạt | theo góc yaw |
+| 50 | C · Bo camera trên cổ tay | USB board camera 1080p 38x38 | 100.0 | 103.9 | 20.6 | 0.71 | 42 | 33.0 | 0.025 | Đạt | theo tư thế (FK) |
+| 50 | C′ · Webcam trên cổ tay | webcam 1080p (C920-class) | 100.0 | 103.1 | 20.6 | 0.71 | 42 | 33.0 | 0.162 | Trượt | theo tư thế (FK) |
+
+**Khuyến nghị (ô 57): A · Giá đứng rời trên bàn cờ**
+
+Camera cổ tay hết bị đầu gắp che khi đưa ra trước cổ tay (ô 50: 130 mm, ô 57: 130 mm); hiện đặt ở 110 mm.
+<!-- camera:end -->
+
+**Nhận xét theo số liệu:**
+- **A, khuyến nghị.**
+  - Phương án duy nhất vừa thấy đủ 94 vị trí vừa không vị trí nào bị tay che.
+  - Ô nhỏ nhất vẫn đạt 91 px (ô 57) hoặc 80 px (ô 50), dư sức nhận quân.
+  - Góc xiên lớn nhất chỉ 18°: vua che khoảng nửa ô phía sau nó, không che kín.
+  - Hiệu chuẩn một lần là xong. Không thêm khối lượng lên tay.
+  - Cột đứng ngoài tầm với, cách cánh tay ít nhất 39,7 mm khi quét mọi tư thế.
+- **B: không nên dùng.**
+  - Camera thấp và lệch bên nên nhìn rất xiên (≈45°). Vua che kín hơn một ô phía sau nó (bóng 1,65).
+  - Ngay cả lúc tay ở tư thế nghỉ, cánh tay vẫn che 24–30 vị trí.
+  - Một phần chỗ để quân nằm ngoài khung hình.
+  - Hiệu chuẩn phải làm theo từng góc yaw.
+- **C: nét nhất (118 px/ô) nhưng có ba điểm trừ.**
+  - Ở vị trí hiện tại (110 mm trước cổ tay), đầu gắp che 42–48 vị trí. Phải đưa camera ra 130 mm mới hết bị che.
+  - Mỗi lần chụp, tay phải lên tư thế quét. Vị trí camera tính từ góc khớp (FK), nên độ võng của tay đi thẳng vào sai
+    số hiệu chuẩn.
+  - Thêm 25 g ở đầu tay làm biên kết cấu còn rất mỏng. Với PETG ô 57: f ngang 10,14 Hz (ngưỡng ≥ 10), mô-men motor
+    0,396 N·m (ngưỡng ≤ 0,4).
+- **C′: loại.** Webcam 162 g ở cổ tay làm trượt ngưỡng kết cấu. Với PETG ô 57: f ngang 9,03 Hz < 10, mô-men motor
+  0,457 N·m > 0,4, độ võng 2,24 mm > 2,0.
+
+Đây mới là mô phỏng. Giá camera thật, theo phương án bạn chọn, sẽ được thiết kế trong plan sau.
+
+![Camera A: giá đứng rời](arm/img/cam_A.png)
+![Camera B: cột trên mâm xoay](arm/img/cam_B.png)
+![Camera C: bo camera trên cổ tay, ở tư thế quét](arm/img/cam_C.png)
+![Mô phỏng nước e2e4: tay mang tốt từ e2 tới phía trên e4; góc dưới phải là ảnh camera A](arm/img/sim_move.png)
 
 ## 11. Các plan sau
 
