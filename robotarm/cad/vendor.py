@@ -9,8 +9,6 @@ from .common import gt2_ring
 
 PULLEY_HUB_EXTRA_MM = PULLEY_HUB_MM   # set-screw hub length beyond the toothed part
 PULLEY_FLANGE_OVER_MM = 1.5    # flange radius beyond the tooth OD
-AS5600_CHIP_MM = (5.0, 4.0, 1.5)
-
 _BOTTOM = (Align.CENTER, Align.CENTER, Align.MIN)
 _TOP = (Align.CENTER, Align.CENTER, Align.MAX)
 
@@ -70,7 +68,7 @@ def as5600_solid(a: AS5600Spec = AS5600Spec()):
     """Board on XY (bottom at z=0), sensor chip centred on the -z side facing the magnet."""
     bx, by, bt = a.board_mm
     board = Box(bx, by, bt, align=_BOTTOM)
-    chip = Box(*AS5600_CHIP_MM, align=_TOP)
+    chip = Box(*a.chip_mm, align=_TOP)
     return board + chip
 
 

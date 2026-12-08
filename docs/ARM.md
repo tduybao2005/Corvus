@@ -177,8 +177,13 @@ Cột "Chịu lực" cho biết lực chính đi theo hướng nào so với l�
 | `jaw_right` | 1 | ASA | wrist | xy | (0, -90, 0) |
 | `gripper_rack` | 2 | ASA | wrist | xy | (180, 0, 0) |
 | `finger_pad` | 2 | TPU | wrist | xy | (0, 90, 0) |
+| `encoder_bridge` | 3 | ASA | base, turret | z | (0, 0, 0) |
+| `magnet_holder` | 3 | ASA | base, turret | xy | (0, 0, 0) |
+| `enclosure_tray` | 1 | ASA | — | z | (0, 0, 0) |
+| `enclosure_lid` | 1 | ASA | — | xy | (0, 0, 0) |
 
-`rod_jig` là đồ gá dán ống thanh nối, không lắp lên tay. Trong `hardware/stl/` còn có 6 coupon in thử (mục 5).
+`rod_jig` là đồ gá dán ống thanh nối, không lắp lên tay. `enclosure_tray` và `enclosure_lid` là hộp điện, đặt trên bàn
+sau robot (mục 9). Mỗi motor có một bộ `encoder_bridge` + `magnet_holder`. Trong `hardware/stl/` còn có 6 coupon in thử (mục 5).
 
 ### Linh kiện mua và vật tư
 
@@ -197,6 +202,8 @@ Cột "Chịu lực" cho biết lực chính đi theo hướng nào so với l�
 | servo | 1 | MG90S, bánh răng kim loại | cắt ngắn càng servo ≤ 15 mm; 13.4 g/cái |
 | endstop_switch | 3 | Công tắc hành trình KW11-3Z | 2.0 g/cái |
 | guide_rod | 2 | Thép Ø4, dài 86 mm | ray trượt hàm kẹp; 8.5 g/cái |
+| as5600 | 3 | Module AS5600 23×23 mm (bán kèm nam châm) | trong giá encoder_bridge, chip quay về nam châm; 2.0 g/cái |
+| magnet | 3 | Nam châm NdFeB Ø6×2.5 từ hóa theo đường kính | trong magnet_holder, ở đầu trục sau; 0.5 g/cái |
 | bulong M6 | 8 | M6×30 lục giác chìm | bắt mặt bích đế xuống ván ép |
 | tán cấy M6 cho gỗ | 8 | M6, loại vặn vào ván ép 18 mm | trong ván ép |
 | vít M4 | 27 | M4 lục giác chìm, dài 12–30 mm theo bề dày | vòng kẹp 6, tấm ép hub 4, chân tháp/giá 12, kệ motor đế 4, vít căng đai 1 |
@@ -210,6 +217,9 @@ Cột "Chịu lực" cho biết lực chính đi theo hướng nào so với l�
 | đai ốc M2 | 6 | M2 | giá công tắc hành trình |
 | đai GT2 đế | 1 | GT2 bản 10 mm, dài ≥ 560 mm | đai hở, kẹp 2 đầu trên vành 240T |
 | đai GT2 vai/khuỷu | 2 | GT2 bản 10 mm, dài ≥ 587 mm | đai hở, kẹp 2 đầu trên puly 230T |
+
+Linh kiện điện (nguồn, driver, ESP32, quạt, ổ IEC, dây…) và vít của giá encoder, hộp điện nằm ở cuối
+`hardware/bom.csv` và được tóm tắt ở mục 9.
 
 Đai, vít, tán cấy và chốt M5 không được dựng thành khối trong CAD, chỉ có trong BOM.
 - Đai trong ảnh render chỉ để minh họa và được vẽ thành vòng kín.
@@ -232,7 +242,7 @@ rồi chạy `python -m robotarm.cad.export --hardware hardware --viewer build/a
 | Nam châm | Đường kính, dày (từ hóa theo đường kính) | 6 × 2,5 | `magnet_holder` |
 | MG90S | Thân, khoảng tai bắt, bước lỗ tai | 22,8 × 12,2 × 28,5, tai 32,5, lỗ 27,8 | `gripper_housing` |
 | KW11-3Z | Thân, bước 2 lỗ | 20 × 10 × 6,4, lỗ 9,5 | Giá công tắc |
-| TB6600, nguồn 24 V | Kích thước ngoài | 96 × 71 × 37, 199 × 98 × 38 | Hộp điện (Task 10) |
+| TB6600, nguồn 24 V | Kích thước ngoài | 96 × 71 × 37, 199 × 98 × 38 | Hộp điện (mục 9) |
 
 ## 5. In coupon trước
 
@@ -314,6 +324,9 @@ Nên in coupon bằng đúng vật liệu và thông số sẽ dùng cho chi ti�
     - Đai căng đủ khi ấn giữa nhịp đai thấy lún khoảng 2–3 mm.
 11. **Công tắc hành trình.** Quay tay từng khớp tới giới hạn. Kiểm tra vấu chạm cần công tắc trước khi chạm điểm dừng cơ
     khí (có chừa 2° vượt).
+12. **Encoder.** Lắp nam châm và giá AS5600 vào đuôi cả 3 motor, xem mục 9. Ở motor đế nên lắp encoder **trước** bước 2,
+    vì sau khi đặt mâm xoay sẽ khó với tay vào lòng đế.
+13. **Hộp điện.** Lắp và đi dây theo mục 9, đặt hộp sau robot rồi luồn cáp qua các ốc siết cáp PG9.
 
 ## 8. Kết quả kiểm tra
 
@@ -389,8 +402,155 @@ Lệnh chạy lại: `python -m robotarm.fea.run --material all --case all`. M�
 
 ## 9. Hộp điện và encoder AS5600
 
-*(Phần cơ khí hộp điện cho nguồn 24 V, 3× TB6600, ESP32, và giá gắn encoder AS5600 ở đuôi motor sẽ được bổ sung ở bước
-tiếp theo.)*
+### Cảnh báo an toàn điện 220 V
+
+> **Điện 220 V có thể gây chết người.** Nếu chưa từng tự đấu điện lưới, hãy nhờ người có kinh nghiệm kiểm tra trước lần
+> cắm điện đầu tiên.
+
+- Chỉ đấu dây khi đã **rút phích** khỏi ổ điện. Nguồn tổ ong còn tích điện trong tụ vài giây sau khi rút.
+- Dây 220 V chỉ đi một đoạn: từ ổ IEC C14 (có công tắc và cầu chì 2 A) tới cực L, N của nguồn. Trong hộp không có dây
+  220 V nào khác.
+- **Nối dây tiếp địa** (vàng sọc xanh) từ chân E của ổ IEC vào cực FG (⏚) của nguồn.
+- Dùng dây ≥ 0,75 mm², đầu cos bấm chặt, bọc co nhiệt mọi mối hở. Phải vặn tấm che cực của nguồn (nếu có).
+- Luôn đóng nắp hộp trước khi cắm điện.
+- Nút dừng khẩn chỉ ngắt 24 V cấp cho 3 driver. Khi nhấn, motor mất mô-men giữ nên **cánh tay có thể từ từ sụp xuống**:
+  đừng để tay hay vật gì dưới cánh tay.
+
+### Sơ đồ nguồn
+
+```
+220 V AC ─► ổ IEC C14 (công tắc + cầu chì 2 A) ─► nguồn S-150-24 (24 V, 6,5 A) ─┬─► nút dừng khẩn (NC) ─► cầu đấu 24 V ─► 3× TB6600 ─► 3 motor
+                                                                                 ├─► LM2596 → 5 V ─► ESP32 (chân VIN), 74HCT245
+                                                                                 │                    └─ chân 3V3 của ESP32 ─► 3× AS5600
+                                                                                 ├─► XL4015 → 6 V ─► servo MG90S
+                                                                                 └─► quạt 6015 24 V
+```
+
+- **Chỉnh áp trước khi nối tải.** Vặn biến trở của LM2596 ra **5,0 V** và XL4015 ra **6,0 V**, đo bằng đồng hồ, rồi mới
+  nối ESP32 và servo.
+- **Nối chung GND** của 24 V, 5 V và 6 V.
+- **AS5600 chạy ở 3,3 V**, lấy từ chân 3V3 của ESP32 (3 con tốn khoảng 20 mA).
+  - Lý do: chân OUT ra điện áp tương tự trong khoảng 0 đến điện áp nuôi, mà ADC của ESP32 chỉ chịu tối đa 3,3 V.
+  - **Không** cấp 5 V cho AS5600 khi nối thẳng OUT vào ESP32.
+- **Tín hiệu STEP, DIR, EN** đi từ ESP32 qua 74HCT245 (nuôi 5 V) để nâng 3,3 V lên 5 V.
+  - Ngõ ra nối vào PUL+, DIR+, ENA+ của TB6600. Các chân PUL−, DIR−, ENA− nối GND.
+- **Chọn nút dừng khẩn** có tiếp điểm NC chịu ≥ 10 A.
+- **Chỉnh dòng TB6600** bằng công tắc DIP, không vượt dòng định mức của motor (đọc trên nhãn motor).
+
+### Vật tư điện
+
+Số lượng và ghi chú đầy đủ nằm ở cuối `hardware/bom.csv`.
+
+| Hạng mục | SL | Quy cách |
+|---|---|---|
+| Nguồn tổ ong | 1 | S-150-24, 24 V 6,5 A, 199 × 98 × 38 mm |
+| Driver | 3 | TB6600, 96 × 71 × 37 mm |
+| Vi điều khiển | 1 | ESP32 DevKitC + IC đệm 74HCT245, hàn trên mạch đục lỗ 90 × 70 mm |
+| Hạ áp | 2 | LM2596 24 → 5 V 3 A; XL4015 24 → 6 V 5 A |
+| Cầu đấu, quạt | 1 + 1 | Cầu đấu 24 V 6 cực; quạt 6015 24 V |
+| Ổ IEC C14 | 1 | Có công tắc và cầu chì 2 A, lỗ 48 × 28 mm, kèm dây nguồn đầu C13 |
+| Nút dừng khẩn | 1 | Ø22, tiếp điểm NC |
+| Ốc siết cáp | 4 | PG9, lỗ Ø15,5 |
+| Cáp | 3 + 3 | Cáp motor 4 lõi 0,5 mm²; cáp encoder 4 lõi chống nhiễu; mỗi sợi khoảng 1,5 m |
+| Vít | — | 6 vít M4×16 tự ren (giá encoder), 3 vít trí M3×6 (giữ nam châm), 12 vít M3×8 và 4 tán cấy nhiệt M3 (hộp) |
+
+### Hộp điện in 3D
+
+- **Kích thước.** Hộp gồm 2 mảnh `enclosure_tray` (khay) và `enclosure_lid` (nắp), ngoài **280 × 267 × 89 mm** (tính cả
+  nắp), vừa bàn in 300.
+  - Vách, đáy và nắp đều dày 3 mm.
+  - Các module cách nhau và cách vách ≥ 8 mm.
+- **Vị trí đặt.** Hộp đặt trên mặt bàn, ngoài tấm ván đế, sau robot. Tâm hộp ở (0; −843,5) theo hệ tọa độ mục 2.
+  - Cạnh gần nhất cách trục đế **710 mm**, lớn hơn tầm với xa nhất L2 + L3 + e = 680 mm cộng 20 mm dự trữ.
+  - Vì vậy cánh tay không chạm được hộp ở bất kỳ tư thế nào.
+- **Hướng hộp.** Vách trước (lỗ cáp, USB) quay về phía robot.
+
+**Bố trí bên trong** (nhìn từ trên xuống, vách trước ở dưới):
+
+```
+          vách sau: ổ IEC (phía trên mạch hạ áp)
+ ┌───────────────────────────────────────────────┐
+ │ [ nguồn tổ ong 199×98, nằm ngửa ] [6 V][5 V]   │
+ │                                                │
+ │ ║      ║ TB6600 #1 (đứng)  [cầu đấu 24 V]      │ ← khe
+ │ ║ quạt ║ TB6600 #2 (đứng)  [ bo ESP32    ]     │   thoát
+ │ ║      ║ TB6600 #3 (đứng)  [ + 74HCT245  ]     │   gió
+ │                                                │
+ └───────────────────────────────────────────────┘
+   vách trước: 4 ốc siết cáp PG9 + lỗ USB  → về phía robot
+```
+
+- **Hàng sau:** nguồn tổ ong nằm ngửa. Bên cạnh là 2 mạch hạ áp, 6 V phía sau, 5 V phía trước.
+- **Hàng trước:**
+  - Quạt gắn trên vách trái, thổi vào.
+  - 3 TB6600 **đứng trên cạnh 37 mm**, cách nhau 8 mm để gió đi qua tản nhiệt. Hai thanh lược trên đáy khay giữ chúng
+    đứng.
+  - Bo ESP32 đặt trên 4 cột cao 6 mm, cổng USB hướng ra vách trước. Cầu đấu 24 V nằm sau bo ESP32.
+- **Gió:** khe thoát gió ở vách phải, đối diện quạt. Nắp có 6 khe ngay trên nguồn.
+- **Cố định module:**
+  - Đáy khay có các gờ chữ L để định vị nguồn, 2 mạch hạ áp và cầu đấu. Gờ chỉ để định vị, cần dán thêm băng keo 2 mặt
+    chịu nhiệt (VHB) hoặc dây rút.
+  - Bo mạch đục lỗ bắt bằng 4 vít M3 tự ren vào cột.
+- **Nắp:** bắt bằng 4 vít M3 vào tán cấy nhiệt ở 4 cột góc khay. Nút dừng khẩn nằm trên nắp, ngay trên bo ESP32 (module
+  thấp nhất). Phía dưới nút còn trống ≥ 45 mm cho khối tiếp điểm.
+
+| Vị trí | Lỗ | Dùng cho |
+|---|---|---|
+| Vách trước (về phía robot) | 4 lỗ Ø15,5 | Ốc siết cáp PG9: cáp motor, encoder, công tắc hành trình, servo |
+| Vách trước | 14 × 10 mm | Cổng USB của ESP32 |
+| Vách sau | 48 × 28 mm | Ổ IEC C14 |
+| Vách trái | Ø57 + 4 lỗ M3 cách nhau 50 mm | Quạt 6015 |
+| Vách phải | 12 khe 4 × 40 mm | Thoát gió |
+| Nắp | Ø22 | Nút dừng khẩn |
+| Nắp | 6 khe 60 × 4 mm | Thoát nhiệt phía trên nguồn |
+
+### Encoder AS5600 sau đuôi motor
+
+Mỗi motor có một bộ encoder (`robotarm/cad/electronics.py`):
+- **Nam châm** Ø6 × 2,5 mm, từ hóa theo đường kính, ép trong `magnet_holder`. Holder chụp lên đầu trục sau và khóa bằng
+  vít trí M3.
+- **Giá `encoder_bridge`** hình chữ U. Hai càng bắt vào 2 lỗ M4 riêng trên tấm gá motor, nằm ngoài ô vuông 4 vít motor,
+  cách tâm ±36,2 mm. Thanh ngang ở cuối có hốc giữ bo AS5600, chip quay lên đối diện nam châm.
+
+Mọi kích thước đều sinh từ `MotorSpec` và `AS5600Spec`. Với motor mặc định (thân 76 mm, trục sau 15 mm), các khoảng
+cách tính từ mặt bích motor như sau:
+
+| Điểm | Khoảng cách từ mặt bích (mm) |
+|---|---|
+| Đầu trục sau, cũng là mặt trên nam châm | 91,0 |
+| Mặt dưới nam châm | 93,5 |
+| Mặt chip AS5600 (khe 1,5 mm) | 95,0 |
+| Lưng bo, cũng là đáy hốc của giá | 98,1 |
+| Đáy giá | 100,1 |
+
+- **Motor đế** quay trục lên, nên encoder nằm dưới motor, trong lòng đế. Đáy giá 100,1 mm vẫn nằm trong khoảng 76 + 25 =
+  101 mm chừa sẵn dưới motor.
+- **Motor vai và khuỷu** nằm ngoài tháp, nên encoder chĩa ra hai bên. Bán kính quét của mâm xoay tăng lên 215 mm, cộng
+  20 mm dự trữ vẫn ≤ 240 mm khoảng trống phía sau.
+
+**Lắp:**
+1. **Đo trục sau** (đường kính và độ dài) rồi sửa `MotorSpec` nếu khác 8 / 15 mm. Sau đó xuất lại STL (mục 5).
+2. **Lắp nam châm vào holder.** Ấn nam châm vào hốc dưới của `magnet_holder`, nhỏ một giọt keo 502. Nam châm từ hóa
+   theo đường kính nên lật mặt nào cũng được.
+3. **Lắp holder lên trục sau.** Đẩy holder vào trục tới khi đầu trục chạm nam châm, rồi siết vít trí M3.
+   - Quay tay trục motor: nam châm phải quay tròn, không đảo.
+   - Lệch tâm cho phép tối đa 0,25 mm.
+4. **Lắp bo vào giá.** Đặt bo AS5600 vào hốc của `encoder_bridge`, chip quay lên, đầu dây quay về phía khe ở mép hốc.
+   Giữ bằng vài chấm keo nóng ở mép bo.
+5. **Bắt giá vào tấm gá motor.** Dùng 2 vít M4×16 tự ren, đi từ phía trục trước, xuyên qua tấm gá vào đầu càng.
+   - Lỗ trên tấm gá là lỗ oval, nên giá dịch theo motor khi căng đai.
+6. **Kiểm tra khe chip–nam châm.** Khe chuẩn 1,5 mm, chấp nhận 0,5–3 mm.
+   - **Khe nhỏ hơn 0,5 mm:** kê long đền M4 giữa đầu càng và tấm gá. Mỗi long đền dày khoảng 1 mm, nới khe ra thêm
+     chừng đó.
+   - **Khe lớn hơn 3 mm:** trục sau thật ngắn hơn số đã nhập. Sửa `rear_shaft_len_mm` rồi in lại giá, khoảng 15 phút.
+7. **Đi dây.** Nối chân DIR của AS5600 xuống GND ngay trên bo, không để hở. Cáp 4 lõi chống nhiễu về hộp điện:
+   - 3,3 V, GND, OUT, cộng 1 lõi dự phòng.
+   - Vỏ chống nhiễu chỉ nối GND ở đầu hộp.
+   - Chân OUT nối vào một chân ADC1 của ESP32 (GPIO 32–39), vì ADC2 không dùng được khi bật WiFi.
+   - Không dùng I²C, vì 3 con AS5600 trùng địa chỉ và I²C kéo dài 1,5 m không ổn định.
+
+**Độ phân giải:** AS5600 có 12 bit, tức 4096 vạch mỗi vòng trục motor, khoảng 10 vạch cho mỗi bước 0,9°. Vậy là đủ để
+phát hiện mất bước. Phần đọc encoder trong firmware nằm ở plan sau.
 
 ## 10. Mô phỏng và camera
 

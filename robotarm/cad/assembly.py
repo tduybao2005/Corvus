@@ -12,16 +12,17 @@ from typing import Callable
 
 from build123d import Circle, Compound, Cylinder, GeomType, Location, Plane, Polygon, Pos, Rot, extrude
 
+from ..electronics import panel_features
 from ..kinematics import Joints
 from ..layout import (BaseParams, PULLEY_FLANGE_T_MM, PULLEY_HUB_MM, TurretParams, arm_endstop_angle_deg,
                       arm_endstop_yz, arm_motor_axes_yz, arm_motor_center, arm_planes, base_levels, belt_plane_x,
                       motor_face_x, shoulder_yz, tower_inner_x)
 from ..linkage import group_transforms
 from ..params import PETG, ArmGeometry, Drive, GripperParams, MassModel, StructureParams, gt2_pd
-from ..specs import B608, B625, B6010, MotorSpec, ServoSpec, SwitchSpec
-from . import arm, base, gripper as grip, linkage_parts as lp, turret
+from ..specs import B608, B625, B6010, ELECTRONICS, AS5600Spec, EnclosureParams, MotorSpec, ServoSpec, SwitchSpec
+from . import arm, base, electronics as elec, gripper as grip, linkage_parts as lp, turret
 from .common import GT2_OD_REDUCTION_MM
-from .vendor import bearing_solid, gt2_pulley_solid, motor_solid, servo_solid, switch_solid
+from .vendor import as5600_solid, bearing_solid, gt2_pulley_solid, magnet_solid, motor_solid, servo_solid, switch_solid
 
 __all__ = ["PrintedPart", "VendorPart", "Instance", "PRINTED_PARTS", "VENDOR_PARTS", "ALLOWED_CONTACT", "to_location",
            "instances", "build_assembly", "tcp_from_cad", "interferences", "mass_model_from_cad", "bom_rows",
@@ -29,6 +30,8 @@ __all__ = ["PrintedPart", "VendorPart", "Instance", "PRINTED_PARTS", "VENDOR_PAR
 
 PIVOT_CAPTURE_MM = 25.0         # centroid this close to S / E: the part acts at that pivot (mass model)
 STEEL_G_CM3 = 7.85
+NDFEB_G_CM3 = 7.5
+AS5600_BOARD_KG = 0.002
 ALU_G_CM3 = 2.7
 ROD_RUN_CLEAR_MM = 0.5            # rod-end eye inside its 7 mm plane: 0.5 each side
 BELT_TAIL_MM = 30.0               # belt length past each clamp, for tensioning
@@ -53,7 +56,7 @@ Matrix = tuple[tuple[float, ...], ...]
 @dataclass(frozen=True)
 class PrintedPart:
     """One printed part. build() returns it in its own frame (= its group frame for parts drawn in place).
-    group: group of its first instance; None for tools that are not part of the arm (rod_jig)."""
+    group: group of its first instance; None for parts not mounted on the arm (rod_jig, the electronics box)."""
     name: str
     group: str | None
     build: Callable[[], object]
@@ -138,6 +141,14 @@ PRINTED_PARTS: list[PrintedPart] = [
     PrintedPart("jaw_right", "wrist", _cached(grip.jaw, "right"), 1, _NX_DOWN, "xy"),
     PrintedPart("gripper_rack", "wrist", _cached(grip.gripper_rack), 2, _FLIP, "xy"),
     PrintedPart("finger_pad", "wrist", _cached(grip.finger_pad), 2, _PX_DOWN, "xy", "TPU"),
+    PrintedPart("encoder_bridge", "base", _cached(elec.encoder_bridge), 3, _FLAT, "z",
+                note="giá AS5600 sau đuôi motor: đế, vai, khuỷu"),
+    PrintedPart("magnet_holder", "base", _cached(elec.magnet_holder), 3, _FLAT, "xy",
+                note="chụp nam châm lên trục sau motor, khóa vít trí M3"),
+    PrintedPart("enclosure_tray", None, _cached(elec.enclosure_tray), 1, _FLAT, "z",
+                note="khay hộp điện, đặt trên bàn sau robot"),
+    PrintedPart("enclosure_lid", None, _cached(elec.enclosure_lid), 1, _FLAT, "xy",
+                note="nắp hộp điện, có lỗ nút dừng khẩn"),
 ]
 _PRINTED = {p.name: p for p in PRINTED_PARTS}
 
@@ -183,6 +194,8 @@ def _printed_placement(name: str) -> list[tuple[str, Location]]:
                 + [("elbow_drive", loc) for loc in arm.pulley_clamp_locations("beta")])
     if name == "rod_end":
         return [(g, loc) for g in ROD_GROUPS for loc in _rod_end_locations(g)]
+    if name in ("encoder_bridge", "magnet_holder"):      # drawn in the motor frame
+        return list(_MOTOR_LOCS)
     return [(_PRINTED[name].group, Location())]
 
 
@@ -287,6 +300,13 @@ VENDOR_PARTS: list[VendorPart] = [
                f"{grip.guide_rod_length_mm():.0f} mm", tuple(("wrist", loc * Rot(0, 90, 0))
                                                             for loc in grip.guide_rod_locations()),
                density_g_cm3=STEEL_G_CM3, note="ray trượt hàm kẹp"),
+    VendorPart("as5600", _cached(as5600_solid), "Module AS5600 23×23 mm (bán kèm nam châm)",
+               tuple((g, loc * elec.as5600_location()) for g, loc in _MOTOR_LOCS), AS5600_BOARD_KG,
+               note="trong giá encoder_bridge, chip quay về nam châm"),
+    VendorPart("magnet", _cached(magnet_solid), f"Nam châm NdFeB Ø{AS5600Spec().magnet_d_mm:g}×"
+               f"{AS5600Spec().magnet_t_mm:g} từ hóa theo đường kính",
+               tuple((g, loc * elec.magnet_location()) for g, loc in _MOTOR_LOCS), density_g_cm3=NDFEB_G_CM3,
+               note="trong magnet_holder, ở đầu trục sau"),
 ]
 _VENDOR = {v.name: v for v in VENDOR_PARTS}
 
@@ -423,9 +443,10 @@ def _common_volume(a, b) -> float:
 _SAME_GROUP: dict[tuple[float, str, str], float] = {}
 
 
-def interferences(j: Joints, min_mm3: float = 1.0, opening_mm: float = grip.PREOPEN_MM
-                  ) -> list[tuple[str, str, float]]:
-    """Pairs of instances sharing at least min_mm3 of volume at pose j: (label_a, label_b, volume mm3)."""
+def interferences(j: Joints, min_mm3: float = 1.0, opening_mm: float = grip.PREOPEN_MM,
+                  only: frozenset[str] | None = None) -> list[tuple[str, str, float]]:
+    """Pairs of instances sharing at least min_mm3 of volume at pose j: (label_a, label_b, volume mm3).
+    only: check just the pairs with at least one of these part names."""
     o = float(opening_mm)
     inst, boxes = _instances(o), _bboxes(o)
     T = group_transforms(j)
@@ -435,6 +456,8 @@ def interferences(j: Joints, min_mm3: float = 1.0, opening_mm: float = grip.PREO
         a = inst[ia]
         for ib in range(ia + 1, len(inst)):
             b = inst[ib]
+            if only is not None and a.part not in only and b.part not in only:
+                continue
             if frozenset((a.part, b.part)) in ALLOWED_CONTACT:
                 continue
             if a.group == b.group:
@@ -602,6 +625,41 @@ def _fasteners() -> list[dict[str, str]]:
 FASTENERS = _fasteners()
 
 
+def _electronics_rows(ep: EnclosureParams = EnclosureParams()) -> list[dict[str, str]]:
+    """Electrical parts of the box (sizes from specs.ELECTRONICS) and the screws of the encoder mounts and the box."""
+    c = {k.name: k for k in ELECTRONICS}
+    size = lambda n: "×".join(f"{v:g}" for v in c[n].size_mm) + " mm"
+    n_mot = len(_MOTOR_LOCS)
+    n_gland = len(panel_features(ep)["glands"])
+    rows = [
+        ("nguồn tổ ong 24 V", c["psu_24v"].qty, f"S-150-24, 24 V 6,5 A, {size('psu_24v')}",
+         "nối đất vỏ nguồn (cực FG)"),
+        ("driver TB6600", c["tb6600"].qty, f"TB6600, {size('tb6600')}", "đặt đứng trên cạnh 37 mm, chỉnh dòng ≤ dòng motor"),
+        ("ESP32 DevKitC", 1, "ESP32 DevKitC (ESP32-WROOM-32)", f"trên mạch đục lỗ {size('mcu_board')}"),
+        ("IC đệm 74HCT245", 1, "74HCT245 DIP-20 + đế", "nâng STEP/DIR/EN 3,3 → 5 V cho TB6600"),
+        ("mạch đục lỗ", 1, "mạch đục lỗ 90×70 mm + header", "bo MCU"),
+        ("hạ áp 5 V", c["buck_5v"].qty, f"LM2596 24 → 5 V 3 A, {size('buck_5v')}", "cấp ESP32 (chân VIN) + 74HCT245; AS5600 lấy 3,3 V từ ESP32"),
+        ("hạ áp 6 V", c["buck_6v"].qty, f"XL4015 24 → 6 V 5 A, {size('buck_6v')}", "cấp servo MG90S"),
+        ("cầu đấu 24 V", c["terminal_24v"].qty, f"cầu đấu 6 cực, {size('terminal_24v')}", "chia 24 V cho driver"),
+        ("quạt 24 V", c["fan_6015"].qty, "quạt 6015 24 V", "thổi qua tản nhiệt TB6600"),
+        ("ổ cắm IEC", 1, f"IEC C14 có công tắc + cầu chì 2 A, lỗ {ep.iec_cutout_mm[0]:g}×{ep.iec_cutout_mm[1]:g}",
+         "mặt sau hộp, dây 220 V chỉ đi từ đây tới nguồn"),
+        ("nút dừng khẩn", 1, f"nút dừng khẩn Ø{ep.estop_d_mm:g} (tiếp điểm NC)", "trên nắp, ngắt 24 V cấp cho driver"),
+        ("ốc siết cáp PG9", n_gland, f"PG9, lỗ Ø{ep.gland_d_mm:g}", "mặt trước hộp: motor, encoder, công tắc, servo"),
+        ("cáp motor", n_mot, "cáp 4 lõi 0,5 mm², ~1,5 m", "TB6600 → motor"),
+        ("cáp encoder", n_mot, "cáp 4 lõi chống nhiễu, ~1,5 m", "AS5600: 3,3 V, GND, OUT + 1 lõi dự phòng; vỏ chống nhiễu nối GND ở đầu hộp"),
+        ("dây nguồn 220 V", 1, "dây nguồn có phích + đầu C13", "vào ổ IEC"),
+        ("vít M4 tự ren", 2 * n_mot, "M4×16 tự ren cho nhựa", "bắt encoder_bridge vào tấm gá motor"),
+        ("vít trí M3", n_mot, "M3×6 set screw", "khóa magnet_holder trên trục sau"),
+        ("vít M3 hộp điện", 4 + 4 + 4, "M3×8 lục giác chìm + 4 đai ốc", "nắp 4, quạt 4 (đai ốc), bo MCU 4 (tự ren)"),
+        ("tán cấy nhiệt M3 hộp điện", 4, "M3 heat-set, Ø4.2", "4 cột góc khay"),
+    ]
+    return [{"item": i, "qty": str(q), "spec": sp, "note": n} for i, q, sp, n in rows]
+
+
+ELECTRONICS_ROWS = _electronics_rows()
+
+
 def bom_rows() -> list[dict[str, str]]:
     rows = []
     for p in PRINTED_PARTS:
@@ -611,4 +669,4 @@ def bom_rows() -> list[dict[str, str]]:
     for v in VENDOR_PARTS:
         rows.append({"item": v.name, "qty": str(v.qty), "spec": v.spec,
                      "note": "; ".join(x for x in (v.note, f"{v.mass_kg * 1000:.1f} g/cái") if x)})
-    return rows + FASTENERS
+    return rows + FASTENERS + ELECTRONICS_ROWS

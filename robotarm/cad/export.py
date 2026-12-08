@@ -7,6 +7,7 @@ hardware/arm.step         full assembly (printed + bought-in) at the park pose
 hardware/bom.csv          item, qty, spec, note
 hardware/mass.json        MassModel from CAD volumes (robotarm.report --mass-json)
 <viewer>/<group>.glb      every linkage group in its own group frame (the viewer places it with groupTransforms)
+<viewer>/enclosure.glb    electronics box (tray + lid) in world coordinates, on the table behind the robot
 <render>/{home,reach}.glb whole arm in world coordinates at park and at h8 grasp (default <viewer>/../render),
                           with render-only belt bands
 
@@ -26,6 +27,7 @@ from ..board import square_xy
 from ..kinematics import Joints, ik, park
 from ..linkage import GROUPS, group_transforms
 from . import assembly as asm
+from .electronics import enclosure_compound
 
 STL_TOL_MM = 0.02
 STL_ANG_TOL = 0.2
@@ -81,6 +83,14 @@ def write_viewer(out_dir: Path) -> list[Path]:
     return paths
 
 
+def write_enclosure(out_dir: Path) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "enclosure.glb"
+    export_gltf(enclosure_compound(), str(path), binary=True, linear_deflection=GLB_LINEAR_MM,
+                angular_deflection=GLB_ANGULAR)
+    return path
+
+
 def render_compound(j: Joints) -> Compound:
     """Whole arm at pose j plus the render-only belt bands (assembly.belt_solids), each placed by its group transform."""
     T = group_transforms(j)
@@ -116,9 +126,9 @@ def main(argv: list[str] | None = None) -> int:
     export_step(asm.build_assembly(park()), hw / "arm.step", timestamp=STEP_TIMESTAMP)
     write_bom(hw / "bom.csv")
     write_mass(hw / "mass.json")
-    glb = write_viewer(a.viewer)
+    glb = write_viewer(a.viewer) + [write_enclosure(a.viewer)]
     render = write_render(a.render if a.render is not None else a.viewer.parent / "render")
-    print(f"{len(stl)} STL, arm.step, bom.csv, mass.json -> {hw}; {len(glb)} group GLB -> {a.viewer}; "
+    print(f"{len(stl)} STL, arm.step, bom.csv, mass.json -> {hw}; {len(glb)} GLB (groups + enclosure) -> {a.viewer}; "
           f"{len(render)} render GLB")
     return 0
 

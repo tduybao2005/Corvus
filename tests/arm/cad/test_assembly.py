@@ -37,11 +37,13 @@ EXPECTED_PRINTED = {
     "arm_endstop_mount": 2, "upper_arm": 1, "shoulder_pulley": 1, "forearm": 1, "elbow_lever": 1, "elbow_pulley": 1,
     "elbow_crank": 1, "belt_clamp": 6, "rod_end": 6, "elbow_triangle": 1, "wrist_plate": 1, "rod_jig": 1,
     "gripper_housing": 1, "pinion": 1, "jaw_left": 1, "jaw_right": 1, "gripper_rack": 2, "finger_pad": 2,
+    "encoder_bridge": 3, "magnet_holder": 3, "enclosure_tray": 1, "enclosure_lid": 1,
 }
+OFF_ARM = {"rod_jig", "enclosure_tray", "enclosure_lid"}     # printed, but not mounted on the arm
 EXPECTED_VENDOR = {
     "stepper_motor": 3, "bearing_608": 13, "bearing_625": 6, "bearing_6010": 2, "shaft_shoulder": 1,
     "shaft_elbow": 1, "shaft_wrist": 1, "rod_tube": 3, "pulley_20T": 2, "pulley_30T": 1, "servo": 1,
-    "endstop_switch": 3, "guide_rod": 2,
+    "endstop_switch": 3, "guide_rod": 2, "as5600": 3, "magnet": 3,
 }
 
 
@@ -49,7 +51,8 @@ def test_printed_registry():
     assert {p.name: p.qty for p in PRINTED_PARTS} == EXPECTED_PRINTED
     assert len({p.name for p in PRINTED_PARTS}) == len(PRINTED_PARTS)
     assert all(p.load_dir in ("xy", "z") for p in PRINTED_PARTS)
-    assert all(p.group in GROUPS for p in PRINTED_PARTS if p.name != "rod_jig")
+    assert all(p.group in GROUPS for p in PRINTED_PARTS if p.name not in OFF_ARM)
+    assert {p.name for p in PRINTED_PARTS if p.group is None} == OFF_ARM
     assert {p.name for p in PRINTED_PARTS if p.material == "TPU"} == {"finger_pad"}
 
 
@@ -63,8 +66,8 @@ def test_instances_match_registry():
     labels = [i.label for i in inst]
     assert len(labels) == len(set(labels))
     assert all(i.group in GROUPS for i in inst)
-    for p in PRINTED_PARTS:      # the rod jig is a tool, not part of the arm
-        assert sum(i.part == p.name for i in inst) == (0 if p.name == "rod_jig" else p.qty), p.name
+    for p in PRINTED_PARTS:      # the rod jig and the electronics box are not part of the arm
+        assert sum(i.part == p.name for i in inst) == (0 if p.name in OFF_ARM else p.qty), p.name
     for v in VENDOR_PARTS:
         assert sum(i.part == v.name for i in inst) == v.qty, v.name
 
@@ -166,6 +169,16 @@ def test_bom_contains():
         assert k in text
     printed = {r["item"]: r["qty"] for r in rows if r["item"] in EXPECTED_PRINTED}
     assert printed == {k: str(v) for k, v in EXPECTED_PRINTED.items()}
+
+
+def test_bom_lists_electronics():
+    rows = bom_rows()
+    text = " ".join(r["item"] + " " + r["spec"] for r in rows)
+    for k in ("S-150-24", "TB6600", "ESP32", "74HCT245", "LM2596", "XL4015", "6015", "IEC C14", "Ø22", "PG9",
+              "AS5600", "nam châm"):
+        assert k in text, k
+    qty = {r["item"]: r["qty"] for r in rows}
+    assert qty["driver TB6600"] == "3" and qty["ốc siết cáp PG9"] == "4"
 
 
 def test_bom_names_actual_pulley_teeth():

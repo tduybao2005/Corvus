@@ -26,6 +26,10 @@ jaw_left,1,"in ASA, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy
 jaw_right,1,"in ASA, xoay (0.0, -90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
 gripper_rack,2,"in ASA, xoay (180.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
 finger_pad,2,"in TPU, xoay (0.0, 90.0, 0.0), chịu lực trong mặt lớp in (xy)",nhóm wrist
+encoder_bridge,3,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)","giá AS5600 sau đuôi motor: đế, vai, khuỷu"
+magnet_holder,3,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","chụp nam châm lên trục sau motor, khóa vít trí M3"
+enclosure_tray,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực dọc lớp in (z)","khay hộp điện, đặt trên bàn sau robot"
+enclosure_lid,1,"in ASA, xoay (0.0, 0.0, 0.0), chịu lực trong mặt lớp in (xy)","nắp hộp điện, có lỗ nút dừng khẩn"
 stepper_motor,3,"Vexta CO81H-9212P, 0.9°/bước, mặt bích 56.4 mm","đế, vai (tháp trái), khuỷu (tháp phải); 1115.0 g/cái"
 bearing_608,13,608ZZ 8×22×7,12.0 g/cái
 bearing_625,6,625ZZ 5×16×5,trong đầu thanh nối; 5.0 g/cái
@@ -39,6 +43,8 @@ pulley_30T,1,"Puly GT2 30T lỗ 6.35, bản 10 mm",11.2 g/cái
 servo,1,"MG90S, bánh răng kim loại",cắt ngắn càng servo ≤ 15 mm; 13.4 g/cái
 endstop_switch,3,Công tắc hành trình KW11-3Z,2.0 g/cái
 guide_rod,2,"Thép Ø4, dài 86 mm",ray trượt hàm kẹp; 8.5 g/cái
+as5600,3,Module AS5600 23×23 mm (bán kèm nam châm),"trong giá encoder_bridge, chip quay về nam châm; 2.0 g/cái"
+magnet,3,Nam châm NdFeB Ø6×2.5 từ hóa theo đường kính,"trong magnet_holder, ở đầu trục sau; 0.5 g/cái"
 bulong M6,8,M6×30 lục giác chìm,bắt mặt bích đế xuống ván ép
 tán cấy M6 cho gỗ,8,"M6, loại vặn vào ván ép 18 mm",trong ván ép
 vít M4,27,"M4 lục giác chìm, dài 12–30 mm theo bề dày","vòng kẹp 6, tấm ép hub 4, chân tháp/giá 12, kệ motor đế 4, vít căng đai 1"
@@ -52,3 +58,22 @@ vít M2,13,M2 tự ren / M2 + đai ốc,"servo 2, thanh răng 4, bánh răng 1, 
 đai ốc M2,6,M2,giá công tắc hành trình
 đai GT2 đế,1,"GT2 bản 10 mm, dài ≥ 560 mm","đai hở, kẹp 2 đầu trên vành 240T"
 đai GT2 vai/khuỷu,2,"GT2 bản 10 mm, dài ≥ 587 mm","đai hở, kẹp 2 đầu trên puly 230T"
+nguồn tổ ong 24 V,1,"S-150-24, 24 V 6,5 A, 199×98×38 mm",nối đất vỏ nguồn (cực FG)
+driver TB6600,3,"TB6600, 96×71×37 mm","đặt đứng trên cạnh 37 mm, chỉnh dòng ≤ dòng motor"
+ESP32 DevKitC,1,ESP32 DevKitC (ESP32-WROOM-32),trên mạch đục lỗ 90×70×25 mm
+IC đệm 74HCT245,1,74HCT245 DIP-20 + đế,"nâng STEP/DIR/EN 3,3 → 5 V cho TB6600"
+mạch đục lỗ,1,mạch đục lỗ 90×70 mm + header,bo MCU
+hạ áp 5 V,1,"LM2596 24 → 5 V 3 A, 43×21×14 mm","cấp ESP32 (chân VIN) + 74HCT245; AS5600 lấy 3,3 V từ ESP32"
+hạ áp 6 V,1,"XL4015 24 → 6 V 5 A, 51×26×14 mm",cấp servo MG90S
+cầu đấu 24 V,1,"cầu đấu 6 cực, 60×20×20 mm",chia 24 V cho driver
+quạt 24 V,1,quạt 6015 24 V,thổi qua tản nhiệt TB6600
+ổ cắm IEC,1,"IEC C14 có công tắc + cầu chì 2 A, lỗ 48×28","mặt sau hộp, dây 220 V chỉ đi từ đây tới nguồn"
+nút dừng khẩn,1,nút dừng khẩn Ø22 (tiếp điểm NC),"trên nắp, ngắt 24 V cấp cho driver"
+ốc siết cáp PG9,4,"PG9, lỗ Ø15.5","mặt trước hộp: motor, encoder, công tắc, servo"
+cáp motor,3,"cáp 4 lõi 0,5 mm², ~1,5 m",TB6600 → motor
+cáp encoder,3,"cáp 4 lõi chống nhiễu, ~1,5 m","AS5600: 3,3 V, GND, OUT + 1 lõi dự phòng; vỏ chống nhiễu nối GND ở đầu hộp"
+dây nguồn 220 V,1,dây nguồn có phích + đầu C13,vào ổ IEC
+vít M4 tự ren,6,M4×16 tự ren cho nhựa,bắt encoder_bridge vào tấm gá motor
+vít trí M3,3,M3×6 set screw,khóa magnet_holder trên trục sau
+vít M3 hộp điện,12,M3×8 lục giác chìm + 4 đai ốc,"nắp 4, quạt 4 (đai ốc), bo MCU 4 (tự ren)"
+tán cấy nhiệt M3 hộp điện,4,"M3 heat-set, Ø4.2",4 cột góc khay

@@ -78,4 +78,39 @@ class AS5600Spec:
     board_mm: tuple[float, float, float] = (23.0, 23.0, 1.6)
     magnet_d_mm: float = 6.0
     magnet_t_mm: float = 2.5
-    gap_mm: float = 1.5
+    gap_mm: float = 1.5               # chip face to magnet face (0.5..3 works)
+    chip_mm: tuple[float, float, float] = (5.0, 4.0, 1.5)   # SOIC-8 on the magnet side of the board
+
+
+@dataclass(frozen=True)
+class Component:
+    """An electronics module in the enclosure; size_mm = (length, width, height) as it lies on its back."""
+    name: str
+    size_mm: tuple[float, float, float]
+    qty: int
+    note: str
+
+
+ELECTRONICS: tuple[Component, ...] = (
+    Component("psu_24v", (199.0, 98.0, 38.0), 1, "S-150-24, 24 V 6.5 A switching supply"),
+    Component("tb6600", (96.0, 71.0, 37.0), 3, "stepper driver; stands on its 37 mm edge, fins in the fan stream"),
+    Component("mcu_board", (90.0, 70.0, 25.0), 1, "ESP32 DevKitC + 74HCT245 (3.3 -> 5 V STEP/DIR/EN) on perfboard"),
+    Component("buck_5v", (43.0, 21.0, 14.0), 1, "LM2596 24 -> 5 V 3 A: ESP32 (VIN) + 74HCT245; the AS5600s run on the ESP32 3V3 rail"),
+    Component("buck_6v", (51.0, 26.0, 14.0), 1, "XL4015 24 -> 6 V 5 A: MG90S servo"),
+    Component("terminal_24v", (60.0, 20.0, 20.0), 1, "24 V distribution terminal block"),
+    Component("fan_6015", (60.0, 60.0, 15.0), 1, "24 V 60x60x15 fan on the side wall"),
+)
+
+
+@dataclass(frozen=True)
+class EnclosureParams:
+    wall_mm: float = 3.0
+    floor_t_mm: float = 3.0
+    lid_t_mm: float = 3.0
+    gap_mm: float = 8.0               # between modules and to the walls
+    cable_gap_mm: float = 20.0        # behind the front wall: glands, cable bends
+    top_clear_mm: float = 12.0        # tallest module to the lid
+    fan_mm: float = 60.0
+    gland_d_mm: float = 15.5          # PG9
+    estop_d_mm: float = 22.0
+    iec_cutout_mm: tuple[float, float] = (48.0, 28.0)   # IEC C14 with switch + fuse
