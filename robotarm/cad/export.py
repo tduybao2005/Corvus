@@ -7,7 +7,8 @@ hardware/arm.step         full assembly (printed + bought-in) at the park pose
 hardware/bom.csv          item, qty, spec, note
 hardware/mass.json        MassModel from CAD volumes (robotarm.report --mass-json)
 <viewer>/<group>.glb      every linkage group in its own group frame (the viewer places it with groupTransforms)
-<render>/{home,reach}.glb whole arm in world coordinates at park and at h8 grasp (default <viewer>/../render)
+<render>/{home,reach}.glb whole arm in world coordinates at park and at h8 grasp (default <viewer>/../render),
+                          with render-only belt bands
 
 glTF is Y-up: build123d's export_gltf turns the Z-up model so +Z becomes +Y.
 """
@@ -22,8 +23,8 @@ from pathlib import Path
 from build123d import Compound, Location, export_gltf, export_step, export_stl
 
 from ..board import square_xy
-from ..kinematics import ik, park
-from ..linkage import GROUPS
+from ..kinematics import Joints, ik, park
+from ..linkage import GROUPS, group_transforms
 from . import assembly as asm
 
 STL_TOL_MM = 0.02
@@ -80,13 +81,24 @@ def write_viewer(out_dir: Path) -> list[Path]:
     return paths
 
 
+def render_compound(j: Joints) -> Compound:
+    """Whole arm at pose j plus the render-only belt bands (assembly.belt_solids), each placed by its group transform."""
+    T = group_transforms(j)
+    belts = []
+    for label, group, solid in asm.belt_solids():
+        s = asm.to_location(T[group]) * solid
+        s.label = label
+        belts.append(s)
+    return Compound(children=[*asm.build_assembly(j).children, *belts], label="robot_arm")
+
+
 def write_render(out_dir: Path) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     poses = {"home": park(), "reach": ik(*square_xy(REACH_SQUARE), 30.0)}
     paths = []
     for name, j in poses.items():
         path = out_dir / f"{name}.glb"
-        export_gltf(asm.build_assembly(j), str(path), binary=True, linear_deflection=GLB_LINEAR_MM,
+        export_gltf(render_compound(j), str(path), binary=True, linear_deflection=GLB_LINEAR_MM,
                     angular_deflection=GLB_ANGULAR)
         paths.append(path)
     return paths

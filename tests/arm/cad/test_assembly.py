@@ -8,7 +8,7 @@ from robotarm.board import graveyard_slots, square_xy
 from robotarm.kinematics import Joints, fk, gamma, ik, park
 from robotarm.layout import HOME_OVERTRAVEL_DEG
 from robotarm.linkage import GROUPS, group_transforms
-from robotarm.params import ASA, PETG, BoardParams, Drive, JointLimits
+from robotarm.params import ASA, PETG, BoardParams, Drive, JointLimits, gt2_pd
 from robotarm.structure import analyze_all
 from robotarm.cad.assembly import (ALLOWED_CONTACT, PRINTED_PARTS, VENDOR_PARTS, bom_rows, build_assembly,
                                    instances, interferences, mass_model_from_cad, print_pose, tcp_from_cad,
@@ -212,3 +212,30 @@ def test_arm_motor_holes_match_towers():
                          for u, v in pts)
             want = sorted((round(y, 3), round(z, 3)) for name, y, z, *_ in holes if name.startswith(kind))
             assert len(got) == len(want) and all(g == approx(w, abs=0.01) for g, w in zip(got, want)), (side, kind)
+
+
+def test_belt_solids_wrap_their_pulleys():
+    """Render-only belt bands: hull of the two pulley ODs, BELT_T_MM thick, belt_width wide, in each belt plane."""
+    from robotarm.cad.assembly import BELT_T_MM, belt_solids
+    from robotarm.cad.common import GT2_OD_REDUCTION_MM
+    from robotarm.layout import arm_motor_center, base_levels, belt_plane_x, shoulder_yz
+    d = Drive()
+    r_out = lambda teeth: (gt2_pd(teeth) - GT2_OD_REDUCTION_MM) / 2 + BELT_T_MM
+    belts = {label: (g, s) for label, g, s in belt_solids()}
+    assert set(belts) == {"belt_base", "belt_shoulder", "belt_elbow"}
+    g, s = belts["belt_base"]
+    bb, R, r = s.bounding_box(), r_out(d.ring_teeth), r_out(d.base_motor_teeth)
+    assert g == "base" and s.is_valid
+    assert (bb.min.X, bb.max.X, bb.max.Y, bb.min.Y) == approx((-R, R, R, -d.cd_base_mm - r), abs=0.05)
+    assert bb.size.Z == approx(10.0, abs=0.01) and bb.center().Z == approx(base_levels().belt_z, abs=0.01)
+    sy, sz = shoulder_yz()
+    R, r = r_out(d.arm_pulley_teeth), r_out(d.arm_motor_teeth)
+    for label, side, sign in (("belt_shoulder", "left", -1), ("belt_elbow", "right", 1)):
+        g, s = belts[label]
+        bb = s.bounding_box()
+        _, my, mz = arm_motor_center(side)
+        assert g == "turret" and s.is_valid
+        assert bb.center().X == approx(sign * belt_plane_x(), abs=0.01) and bb.size.X == approx(10.0, abs=0.01)
+        assert (bb.min.Y, bb.max.Y) == approx((min(sy - R, my - r), max(sy + R, my + r)), abs=0.05)
+        assert (bb.min.Z, bb.max.Z) == approx((min(sz - R, mz - r), max(sz + R, mz + r)), abs=0.05)
+        assert not s.is_inside(Pos(sign * belt_plane_x(), sy, sz).position)     # a band, not a filled hull

@@ -10,26 +10,29 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Callable
 
-from build123d import Compound, Cylinder, GeomType, Location, Plane, Pos, Rot
+from build123d import Circle, Compound, Cylinder, GeomType, Location, Plane, Polygon, Pos, Rot, extrude
 
 from ..kinematics import Joints
 from ..layout import (BaseParams, PULLEY_FLANGE_T_MM, PULLEY_HUB_MM, TurretParams, arm_endstop_angle_deg,
-                      arm_endstop_yz, arm_motor_axes_yz, arm_planes, motor_face_x, shoulder_yz, tower_inner_x)
+                      arm_endstop_yz, arm_motor_axes_yz, arm_motor_center, arm_planes, base_levels, belt_plane_x,
+                      motor_face_x, shoulder_yz, tower_inner_x)
 from ..linkage import group_transforms
-from ..params import PETG, ArmGeometry, Drive, GripperParams, MassModel, gt2_pd
+from ..params import PETG, ArmGeometry, Drive, GripperParams, MassModel, StructureParams, gt2_pd
 from ..specs import B608, B625, B6010, MotorSpec, ServoSpec, SwitchSpec
 from . import arm, base, gripper as grip, linkage_parts as lp, turret
+from .common import GT2_OD_REDUCTION_MM
 from .vendor import bearing_solid, gt2_pulley_solid, motor_solid, servo_solid, switch_solid
 
 __all__ = ["PrintedPart", "VendorPart", "Instance", "PRINTED_PARTS", "VENDOR_PARTS", "ALLOWED_CONTACT", "to_location",
            "instances", "build_assembly", "tcp_from_cad", "interferences", "mass_model_from_cad", "bom_rows",
-           "turret_sweep_radius", "print_pose", "FASTENERS", "belt_length_mm"]
+           "turret_sweep_radius", "print_pose", "FASTENERS", "belt_length_mm", "belt_solids"]
 
 PIVOT_CAPTURE_MM = 25.0         # centroid this close to S / E: the part acts at that pivot (mass model)
 STEEL_G_CM3 = 7.85
 ALU_G_CM3 = 2.7
 ROD_RUN_CLEAR_MM = 0.5            # rod-end eye inside its 7 mm plane: 0.5 each side
 BELT_TAIL_MM = 30.0               # belt length past each clamp, for tensioning
+BELT_T_MM = 1.4                   # GT2 belt overall thickness (render-only belt bands)
 SWEEP_TESS_MM = 0.5
 GRIPPER_PRINTED = ("gripper_housing", "pinion", "jaw_left", "jaw_right", "gripper_rack", "finger_pad")
 ROD_GROUPS = ("rod_elbow", "rod_level1", "rod_level2")
@@ -520,6 +523,45 @@ def belt_length_mm(cd_mm: float, teeth_big: int, teeth_small: int, tail_mm: floa
     """Open belt clamped on the big pulley: closed-belt length + a tail past each clamp."""
     D, d = gt2_pd(teeth_big), gt2_pd(teeth_small)
     return 2 * cd_mm + math.pi * (D + d) / 2 + (D - d) ** 2 / (4 * cd_mm) + 2 * tail_mm
+
+
+def _belt_band(plane: Plane, c1: tuple[float, float], r1: float, c2: tuple[float, float], r2: float,
+               width: float):
+    """Band of thickness BELT_T_MM round two pulley ODs (centres c1, c2 in plane coordinates), width centred on plane."""
+    (u1, v1), (u2, v2) = c1, c2
+    dist = math.hypot(u2 - u1, v2 - v1)
+    e = ((u2 - u1) / dist, (v2 - v1) / dist)
+    n = (-e[1], e[0])
+    c = (r1 - r2) / dist                          # external tangents: normal m with m . e = (r1 - r2) / dist
+    s = math.sqrt(1 - c * c)
+    ms = [(e[0] * c + k * n[0] * s, e[1] * c + k * n[1] * s) for k in (1, -1)]
+
+    def hull(t: float):
+        a, b = r1 + t, r2 + t
+        quad = Polygon((u1 + a * ms[0][0], v1 + a * ms[0][1]), (u2 + b * ms[0][0], v2 + b * ms[0][1]),
+                       (u2 + b * ms[1][0], v2 + b * ms[1][1]), (u1 + a * ms[1][0], v1 + a * ms[1][1]), align=None)
+        face = Pos(u1, v1) * Circle(a) + Pos(u2, v2) * Circle(b) + quad
+        return extrude(plane.offset(-width / 2) * face, width, dir=plane.z_dir)   # quad winding may face -z
+
+    return hull(BELT_T_MM) - hull(0.0)
+
+
+def belt_solids(drive: Drive = Drive()) -> list[tuple[str, str, object]]:
+    """Render-only belt bands (label, group, solid), drawn as closed loops round both pulleys.
+
+    The real belts are open and clamped on the driven pulley (BOM). They stay out of build_assembly: the interference
+    check would flag them against the clamps and pulley flanges they touch by design, and the BOM would count them twice.
+    """
+    w = StructureParams().belt_width_mm
+    od = lambda teeth: (gt2_pd(teeth) - GT2_OD_REDUCTION_MM) / 2
+    sy, sz = shoulder_yz()
+    out = [("belt_base", "base", _belt_band(Plane.XY.offset(base_levels().belt_z), (0.0, 0.0), od(drive.ring_teeth),
+                                            base.base_motor_xy(drive), od(drive.base_motor_teeth), w))]
+    for label, side, sign in (("belt_shoulder", "left", -1), ("belt_elbow", "right", 1)):
+        _, my, mz = arm_motor_center(side)
+        out.append((label, "turret", _belt_band(Plane.YZ.offset(sign * belt_plane_x()), (sy, sz),
+                                                od(drive.arm_pulley_teeth), (my, mz), od(drive.arm_motor_teeth), w)))
+    return out
 
 
 def _fasteners() -> list[dict[str, str]]:

@@ -21,3 +21,14 @@ def test_export_writes_all(tmp_path):
         rows = list(csv.DictReader(f))
     assert rows and set(rows[0]) == {"item", "qty", "spec", "note"}
     assert all((tmp_path / "render" / f"{n}.glb").exists() for n in ("home", "reach"))
+
+
+def test_render_compound_adds_belts_in_their_group_frames():
+    from robotarm.cad.export import render_compound
+    from robotarm.kinematics import Joints
+    from robotarm.layout import base_levels, belt_plane_x
+    kids = {k.label: k for k in render_compound(Joints(90.0, 90.0, 0.0)).children}
+    assert {"belt_base", "belt_shoulder", "belt_elbow", "upper_arm", "base_housing"} <= set(kids)
+    sh = kids["belt_shoulder"].bounding_box()          # turret frame turned by yaw 90: local -x (left tower) -> world +y
+    assert sh.center().Y == pytest.approx(belt_plane_x(), abs=0.01) and sh.size.Y == pytest.approx(10.0, abs=0.01)
+    assert kids["belt_base"].bounding_box().center().Z == pytest.approx(base_levels().belt_z, abs=0.01)
