@@ -221,7 +221,8 @@ sau robot (mục 9). Mỗi motor có một bộ `encoder_bridge` + `magnet_holde
 Linh kiện điện (nguồn, driver, ESP32, quạt, ổ IEC, dây…) và vít của giá encoder, hộp điện nằm ở cuối
 `hardware/bom.csv` và được tóm tắt ở mục 9.
 
-Đai, vít, tán cấy và chốt M5 không được dựng thành khối trong CAD, chỉ có trong BOM.
+Đai, vít và tán cấy không được dựng thành khối trong CAD, chỉ có trong BOM. Riêng đầu 6 vít chốt thanh nối
+(`rod_pin_screw`) có dựng khối, vì chúng nhô khỏi mặt phẳng thanh nối và quét sát khâu dưới khi β quay.
 - Đai trong ảnh render chỉ để minh họa và được vẽ thành vòng kín.
 - Đai thật là đai hở, kẹp hai đầu trên puly bị động bằng `belt_clamp`.
 - Chiều dài đai trong BOM đã cộng thêm 30 mm mỗi đầu để kẹp và căng.
@@ -310,7 +311,8 @@ Nên in coupon bằng đúng vật liệu và thông số sẽ dùng cho chi ti�
    - Bắt `wrist_plate` vào đầu khâu dưới bằng trục cổ tay.
 8. **Thanh nối.**
    - Dán ống nhôm vào 2 `rod_end` trên `rod_jig`, sao cho 2 tâm chốt cách đúng 320 mm. Làm 3 thanh.
-   - Lắp vòng bi 625 vào đầu thanh, rồi bắt các chốt M5:
+   - Lắp vòng bi 625 vào đầu thanh, rồi bắt các chốt bằng vít M5×12 đầu dù (ISO 7380, đầu cao 2,75 mm). Không thay
+     bằng vít đầu trụ: đầu cao 5 mm sẽ chạm khâu dưới trước khi β về tới công tắc hành trình.
      - C–R: thanh kéo khuỷu.
      - P1–Q1: hình bình hành thứ nhất.
      - Q2–W2: hình bình hành thứ hai.

@@ -41,7 +41,7 @@ EXPECTED_PRINTED = {
 }
 OFF_ARM = {"rod_jig", "enclosure_tray", "enclosure_lid"}     # printed, but not mounted on the arm
 EXPECTED_VENDOR = {
-    "stepper_motor": 3, "bearing_608": 13, "bearing_625": 6, "bearing_6010": 2, "shaft_shoulder": 1,
+    "stepper_motor": 3, "bearing_608": 13, "bearing_625": 6, "rod_pin_screw": 6, "bearing_6010": 2, "shaft_shoulder": 1,
     "shaft_elbow": 1, "shaft_wrist": 1, "rod_tube": 3, "pulley_20T": 2, "pulley_30T": 1, "servo": 1,
     "endstop_switch": 3, "guide_rod": 2, "as5600": 3, "magnet": 3,
 }
@@ -252,3 +252,13 @@ def test_belt_solids_wrap_their_pulleys():
         assert (bb.min.Y, bb.max.Y) == approx((min(sy - R, my - r), max(sy + R, my + r)), abs=0.05)
         assert (bb.min.Z, bb.max.Z) == approx((min(sz - R, mz - r), max(sz + R, mz + r)), abs=0.05)
         assert not s.is_inside(Pos(sign * belt_plane_x(), sy, sz).position)     # a band, not a filled hull
+
+
+def test_rod_pin_heads_clear_at_beta_homing():
+    """The six M5 rod-pin heads are modelled, and no head touches anything at either end of beta travel, homing
+    overtravel included (final review finding #1: level-rod heads jammed the forearm at beta -97)."""
+    heads = [i for i in instances() if i.part == "rod_pin_screw"]
+    assert len(heads) == 6
+    lim = JointLimits()
+    for j in (Joints(0, 30, lim.beta[0] - HOME_OVERTRAVEL_DEG), Joints(0, 90, lim.beta[1])):
+        assert [h for h in interferences(j) if "rod_pin_screw" in h[0] + h[1]] == [], j

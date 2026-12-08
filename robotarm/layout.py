@@ -27,6 +27,11 @@ COLLAR_D_MM = 58.0              # turret collar on the upper inner race
 
 PLANE_GAP_MM = 1.0              # running clearance between neighbouring arm planes
 ROD_PLANE_T_MM = 7.0            # rod end / fixed plate thickness (625 width 5 + 2)
+ROD_PIN_HEAD_D_MM = 9.5         # rod pins: ISO 7380 M5 button head, seated on the 625 inner race
+ROD_PIN_HEAD_H_MM = 2.75
+ROD_PIN_HEAD_SUNK_MM = 1.5      # head seat below its rod plane's edge: eye running clearance 0.5 + 625 lip 1.0
+LEVEL_RODS_GAP_MM = max(PLANE_GAP_MM, ROD_PIN_HEAD_H_MM - ROD_PIN_HEAD_SUNK_MM + PLANE_GAP_MM)  # level-rod heads face
+#                                 the forearm plane and sweep past it as beta turns
 ARM_MOTOR_PHI_DEG = 30.0        # arm motors sit behind and this far below the shoulder axis
 HOME_OVERTRAVEL_DEG = 2.0       # endstops trigger this far beyond the lower joint limit
 ARM_RIM_R_MM = (gt2_pd(Drive().arm_pulley_teeth) - 0.508) / 2   # tooth OD radius of the driven arm pulleys
@@ -120,7 +125,7 @@ def arm_planes(tp: TurretParams = TurretParams(), motor: MotorSpec = MotorSpec()
     x = -belt_x + w / 2
     for name, t in (("upper_arm", sp.ua_width_mm), ("fixed", ROD_PLANE_T_MM), ("level_rods", ROD_PLANE_T_MM),
                     ("forearm", sp.fa_width_mm), ("rod_elbow", ROD_PLANE_T_MM)):
-        x += PLANE_GAP_MM
+        x += LEVEL_RODS_GAP_MM if name == "forearm" else PLANE_GAP_MM
         out[name] = (x, x + t)
         x += t
     x += PLANE_GAP_MM

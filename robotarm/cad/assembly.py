@@ -1,7 +1,8 @@
 """Arm assembly: registry of printed and bought-in parts, every instance placed in its group frame
 (robotarm.linkage.GROUPS), pose-dependent assembly, interference check, CAD-derived masses and the BOM.
 
-Belts, screws, inserts and the M5 pins are not modelled as solids; they appear in the BOM only.
+Belts, screws and inserts are not modelled as solids; they appear in the BOM only. The exception is the six M5 rod-pin
+heads: they stand proud of their rod plane and sweep past the next moving part, so they are vendor solids.
 """
 from __future__ import annotations
 
@@ -16,7 +17,8 @@ from ..electronics import panel_features
 from ..kinematics import Joints
 from ..layout import (BaseParams, PULLEY_FLANGE_T_MM, PULLEY_HUB_MM, TurretParams, arm_endstop_angle_deg,
                       arm_endstop_yz, arm_motor_axes_yz, arm_motor_center, arm_planes, base_levels, belt_plane_x,
-                      motor_face_x, shoulder_yz, tower_inner_x)
+                      motor_face_x, shoulder_yz, tower_inner_x, ROD_PIN_HEAD_D_MM, ROD_PIN_HEAD_H_MM,
+                      ROD_PIN_HEAD_SUNK_MM)
 from ..linkage import group_transforms
 from ..params import PETG, ArmGeometry, Drive, GripperParams, MassModel, StructureParams, gt2_pd
 from ..specs import B608, B625, B6010, ELECTRONICS, AS5600Spec, EnclosureParams, MotorSpec, ServoSpec, SwitchSpec
@@ -260,6 +262,17 @@ def _tube_placement(geo: ArmGeometry = _GEO) -> tuple[tuple[str, Location], ...]
     return tuple(out)
 
 
+def _pin_head_solid():
+    return Cylinder(ROD_PIN_HEAD_D_MM / 2, ROD_PIN_HEAD_H_MM)
+
+
+def _pin_head_placement() -> tuple[tuple[str, Location], ...]:
+    """Head seated on the 625 inner race (lip side of the eye), standing out of the eye's flat face."""
+    assert ROD_RUN_CLEAR_MM + lp.ROD_LIP_T_MM == ROD_PIN_HEAD_SUNK_MM, "layout.ROD_PIN_HEAD_SUNK_MM is out of date"
+    return tuple((g, loc * Pos(0, 0, lp.ROD_LIP_T_MM - ROD_PIN_HEAD_H_MM / 2))
+                 for g in ROD_GROUPS for loc in _rod_end_locations(g))
+
+
 def _guide_rod_solid(gp: GripperParams = GripperParams()):
     return Cylinder(gp.rod_d_mm / 2, grip.guide_rod_length_mm(gp))
 
@@ -277,6 +290,9 @@ VENDOR_PARTS: list[VendorPart] = [
     VendorPart("bearing_625", _cached(bearing_solid, B625), f"{B625.name} {B625.d:g}×{B625.D:g}×{B625.B:g}",
                tuple((g, loc * Pos(0, 0, lp.ROD_LIP_T_MM + B625.B / 2))
                      for g in ROD_GROUPS for loc in _rod_end_locations(g)), B625.mass_kg, note="trong đầu thanh nối"),
+    VendorPart("rod_pin_screw", _cached(_pin_head_solid), f"Vít M5×12 ISO 7380 lục giác đầu dù (đầu cao "
+               f"{ROD_PIN_HEAD_H_MM:g} mm, Ø{ROD_PIN_HEAD_D_MM:g})", _pin_head_placement(), 0.0035,
+               note="chốt thanh nối C, R, P1, Q1, Q2, W2; không thay bằng vít đầu trụ (đầu cao 5 mm sẽ chạm khâu dưới)"),
     VendorPart("bearing_6010", _cached(bearing_solid, B6010), f"{B6010.name} {B6010.d:g}×{B6010.D:g}×{B6010.B:g}",
                tuple(("base", Pos(0, 0, z)) for z in base.bearing_seat_z()), B6010.mass_kg, note="ổ mâm xoay"),
     _shaft_vendor("shaft_shoulder"),
@@ -600,7 +616,7 @@ def _fasteners() -> list[dict[str, str]]:
          f"vòng kẹp {bp.clamp_screws}, tấm ép hub {turret.PRELOAD_SCREWS}, chân tháp/giá {n_feet}, "
          f"kệ motor đế {n_shelf}, vít căng đai 1"),
         ("tán cấy nhiệt M4", n_feet + n_shelf + 1, "M4 heat-set, Ø5.6", "mâm xoay, nắp đế, kệ motor"),
-        ("vít M5", 4 * len(_MOTOR_LOCS) + 6, "M5 lục giác chìm", "4 vít mỗi motor + 6 chốt thanh nối"),
+        ("vít M5", 4 * len(_MOTOR_LOCS), "M5 lục giác chìm", "4 vít mỗi motor (chốt thanh nối: rod_pin_screw)"),
         ("tán cấy nhiệt M5", 6, "M5 heat-set, Ø6.4", "chốt C, R, P1, Q1, Q2, W2"),
         ("vít M3", m3, "M3 lục giác chìm, dài 8–20 mm",
          f"bắt puly {_drive.arm_pulley_teeth}T, cần khuỷu, gripper, giá công tắc hành trình"),
