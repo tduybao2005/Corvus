@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tải các bài báo liệt kê trong README.md vào docs/papers/pdf/ (thư mục này bị .gitignore).
+# Tải các bài báo liệt kê trong README.md vào docs/papers/pdf/ (các PDF đã được commit sẵn trong repo).
 # Chạy lại an toàn: file đã có thì bỏ qua. Dùng: bash docs/papers/download.sh
 set -u
 cd "$(dirname "$0")"
